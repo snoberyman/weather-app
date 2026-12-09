@@ -57,6 +57,14 @@ describe('selectSceneParams', () => {
   });
 });
 
+describe('memoisation', () => {
+  it('returns the same reference for the same state', () => {
+    const s = state();
+    expect(selectSceneParams(s)).toBe(selectSceneParams(s));
+    expect(selectHero(s)).toBe(selectHero(s));
+  });
+});
+
 describe('selectHero', () => {
   it('builds the city, temperature and one-line summary', () => {
     expect(selectHero(state())).toEqual({

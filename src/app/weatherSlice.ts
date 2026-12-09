@@ -3,7 +3,7 @@
 // every component sees one consistent status/error pair.
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { SceneKind } from '../scene/types';
-import { WeatherError, errorMessageFor, fetchWeatherData } from '../services/weatherService';
+import { WeatherError, errorMessageFor, fetchWeatherData, isNotFound } from '../services/weatherService';
 import type { WeatherData } from '../types/weatherTypes';
 
 export type Units = 'metric' | 'imperial';
@@ -36,8 +36,8 @@ export const loadWeather = createAsyncThunk<
   } catch (err) {
     const error =
       err instanceof WeatherError ? err : new WeatherError('Unexpected error', null, query ?? '');
-    // Only a missing response is worth retrying; a 400 will fail the same way again.
-    return rejectWithValue({ message: errorMessageFor(error), retryable: error.status === null });
+    // A not-found city fails the same way again; everything else may recover.
+    return rejectWithValue({ message: errorMessageFor(error), retryable: !isNotFound(error) });
   }
 });
 

@@ -13,6 +13,16 @@ describe('errorMessageFor', () => {
       'We couldn\'t find "Vancuver". Check the spelling or try a nearby city.',
     );
   });
+  it('uses the generic copy for an empty query, even with a 400', () => {
+    expect(errorMessageFor(new WeatherError('x', 500, ''))).toBe(
+      "Couldn't load the weather right now. Try again in a moment.",
+    );
+  });
+  it('uses the generic copy for non-400 statuses on a typed query', () => {
+    expect(errorMessageFor(new WeatherError('x', 503, 'Paris'))).toBe(
+      "Couldn't load the weather right now. Try again in a moment.",
+    );
+  });
   it('uses the network copy when there was no response', () => {
     expect(errorMessageFor(new WeatherError('x', null, 'Vancouver'))).toBe(
       "Couldn't reach the weather service. Check your connection and try again.",

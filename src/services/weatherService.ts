@@ -65,9 +65,18 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
   return rows.map(({ id, name, region, country }) => ({ id, name, region, country }));
 }
 
+// Only a 400 for a city the visitor actually typed means "check the spelling".
+// An empty query (first load) or a 429/5xx is the service's problem, not theirs.
+export function isNotFound(err: WeatherError): boolean {
+  return err.status === 400 && err.query !== '';
+}
+
 export function errorMessageFor(err: WeatherError): string {
   if (err.status === null) {
     return "Couldn't reach the weather service. Check your connection and try again.";
+  }
+  if (!isNotFound(err)) {
+    return "Couldn't load the weather right now. Try again in a moment.";
   }
   return `We couldn't find "${err.query}". Check the spelling or try a nearby city.`;
 }

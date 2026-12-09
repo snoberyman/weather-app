@@ -66,6 +66,27 @@ describe('loadWeather thunk', () => {
     });
   });
 
+  it('stores a retryable generic error for a 500 on first load', async () => {
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 500, json: async () => ({ error: 'x' }) }));
+    const store = configureStore({ reducer: { weather: reducer } });
+    await store.dispatch(loadWeather(undefined));
+    expect(store.getState().weather.error).toEqual({
+      message: "Couldn't load the weather right now. Try again in a moment.",
+      retryable: true,
+    });
+  });
+
+  it('stores a retryable generic error for a 503 on a typed query', async () => {
+    const state = await failWith(
+      async () => ({ ok: false, status: 503, json: async () => ({ error: 'x' }) }),
+      'Paris',
+    );
+    expect(state.error).toEqual({
+      message: "Couldn't load the weather right now. Try again in a moment.",
+      retryable: true,
+    });
+  });
+
   it('stores a retryable error for a network failure', async () => {
     const state = await failWith(async () => {
       throw new TypeError('Failed to fetch');
