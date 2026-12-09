@@ -9,7 +9,9 @@ import { useReducedMotion } from "../hooks/useReducedMotion";
 import { createSceneEngine, type Layer, type SceneEngine } from "../scene/engine";
 import { createMaskDebugLayer } from "../scene/layers/maskDebug";
 
+// Development-only alignment overlay; production builds drop the check entirely.
 const debugMask = () =>
+  import.meta.env.DEV &&
   new URLSearchParams(window.location.search).get("debug") === "mask";
 
 const canvasClass = "pointer-events-none fixed inset-0 h-full w-full";

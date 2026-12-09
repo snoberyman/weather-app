@@ -64,6 +64,9 @@ export default function HeroType({ city, temp, line, onLetters }: HeroTypeProps)
     onLetters(Array.from(root.current.querySelectorAll<HTMLElement>(".glyph")));
   }, [city, temp, citySize, tempSize, onLetters]);
 
+  // Once the hero is gone the scene must stop colliding with its old letters.
+  useLayoutEffect(() => () => onLetters([]), [onLetters]);
+
   // Words stay whole; a long multi-word name wraps at its spaces.
   const words = city.split(" ");
   return (

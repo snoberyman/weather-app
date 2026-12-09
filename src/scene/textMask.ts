@@ -1,19 +1,34 @@
-// A pixel grid of where the hero letters are, in viewport coordinates. Rain and
-// snow test against it to splash on and settle along the real outline of each
-// glyph, including accents and counters, which bounding boxes would miss.
+// A pixel grid of where the hero letters are. Rain and snow test against it to
+// splash on and settle along the real outline of each glyph, including accents
+// and counters, which bounding boxes would miss.
 //
 // The grid is built by redrawing the letters into an offscreen canvas and reading
 // back its alpha. One cell covers `scale` × `scale` CSS pixels; a coarser grid is
 // cheaper to rebuild and plenty for particles a few pixels wide.
+//
+// The grid lives in document coordinates and covers only the hero's bounding
+// box. The letters scroll with the page while the canvases stay fixed, so
+// rather than rebuilding on every scroll frame, the mask is told the current
+// scroll offset and translates the viewport points layers ask about.
 
 export interface TextMask {
   readonly width: number; // CSS px covered by the grid
   readonly height: number;
   readonly scale: number; // CSS px per cell
+  readonly left: number; // viewport position of the grid's top-left corner
+  readonly top: number;
+  setScroll(x: number, y: number): void; // current window scroll, in CSS px
+  // The methods below take and return viewport coordinates.
   isSolid(x: number, y: number): boolean;
   markSolid(x: number, y: number, r: number): void; // e.g. settled snow that later flakes land on
   reset(): void; // back to the letters alone
   topEdgeAt(x: number, fromY: number): number | null; // first solid y at or below fromY
+}
+
+export interface MaskPlacement {
+  originX?: number; // document position of the grid's top-left corner
+  originY?: number;
+  threshold?: number; // alpha at or above which a cell is solid
 }
 
 export function maskFromAlpha(
@@ -21,14 +36,18 @@ export function maskFromAlpha(
   w: number,
   h: number,
   scale: number,
-  threshold = 128,
+  { originX = 0, originY = 0, threshold = 128 }: MaskPlacement = {},
 ): TextMask {
   const base = new Uint8Array(w * h);
   for (let i = 0; i < base.length; i++) base[i] = alpha[i] >= threshold ? 1 : 0;
   // Particles write into a working copy so reset() can drop everything they added.
   const cells = base.slice();
+  let scrollX = 0;
+  let scrollY = 0;
 
-  const cell = (v: number) => Math.floor(v / scale);
+  // Viewport point to grid cell, and back.
+  const cellX = (x: number) => Math.floor((x + scrollX - originX) / scale);
+  const cellY = (y: number) => Math.floor((y + scrollY - originY) / scale);
   const solidAt = (cx: number, cy: number) =>
     cx >= 0 && cy >= 0 && cx < w && cy < h && cells[cy * w + cx] === 1;
 
@@ -36,16 +55,28 @@ export function maskFromAlpha(
     width: w * scale,
     height: h * scale,
     scale,
-    isSolid: (x, y) => solidAt(cell(x), cell(y)),
+    get left() {
+      return originX - scrollX;
+    },
+    get top() {
+      return originY - scrollY;
+    },
+    setScroll(x, y) {
+      scrollX = x;
+      scrollY = y;
+    },
+    isSolid: (x, y) => solidAt(cellX(x), cellY(y)),
     markSolid(x, y, r) {
       // Cells whose centre lies within r of the point; a radius smaller than a
       // cell still marks the cell containing the point.
       const reach = Math.max(r, scale / 2);
-      for (let cy = cell(y - reach); cy <= cell(y + reach); cy++) {
-        for (let cx = cell(x - reach); cx <= cell(x + reach); cx++) {
+      const left = originX - scrollX;
+      const top = originY - scrollY;
+      for (let cy = cellY(y - reach); cy <= cellY(y + reach); cy++) {
+        for (let cx = cellX(x - reach); cx <= cellX(x + reach); cx++) {
           if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
-          const dx = (cx + 0.5) * scale - x;
-          const dy = (cy + 0.5) * scale - y;
+          const dx = left + (cx + 0.5) * scale - x;
+          const dy = top + (cy + 0.5) * scale - y;
           if (dx * dx + dy * dy <= reach * reach) cells[cy * w + cx] = 1;
         }
       }
@@ -54,18 +85,19 @@ export function maskFromAlpha(
       cells.set(base);
     },
     topEdgeAt(x, fromY) {
-      const cx = cell(x);
+      const cx = cellX(x);
       if (cx < 0 || cx >= w) return null;
-      for (let cy = Math.max(0, cell(fromY)); cy < h; cy++) {
-        if (cells[cy * w + cx] === 1) return cy * scale;
+      for (let cy = Math.max(0, cellY(fromY)); cy < h; cy++) {
+        if (cells[cy * w + cx] === 1) return originY - scrollY + cy * scale;
       }
       return null;
     },
   };
 }
 
-const emptyMask = (w: number, h: number, scale: number) =>
-  maskFromAlpha(new Uint8ClampedArray(w * h), w, h, scale);
+// Room around the letters for things that build up on them, such as snow
+// piled on letter tops, which particles also collide with.
+const PAD = 64;
 
 // Draws each `.glyph` element on its own, at the position the browser laid it
 // out. Drawing the whole string in one fillText call would let the canvas apply
@@ -73,30 +105,39 @@ const emptyMask = (w: number, h: number, scale: number) =>
 // an inline-block, so the DOM applies no kerning between them); the error grows
 // along the word until the last letters miss by several pixels. Per-glyph drawing
 // pins every letter to its measured box, so drift cannot accumulate.
-export function buildTextMask(
-  letters: HTMLElement[],
-  vw: number,
-  vh: number,
-  scale: number,
-): TextMask {
-  const w = Math.max(1, Math.ceil(vw / scale));
-  const h = Math.max(1, Math.ceil(vh / scale));
+export function buildTextMask(letters: HTMLElement[], scale: number): TextMask | null {
+  const sx = window.scrollX;
+  const sy = window.scrollY;
+  const boxes = letters
+    .map((el) => ({ el, text: el.textContent ?? '', rect: el.getBoundingClientRect() }))
+    .filter((b) => b.text.trim() && b.rect.width > 0);
+  if (!boxes.length) return null;
+
+  // Grid origin in document coordinates, snapped to the cell size so cell
+  // boundaries do not shift between rebuilds.
+  const snap = (v: number) => Math.floor(v / scale) * scale;
+  const originX = snap(Math.min(...boxes.map((b) => b.rect.left)) + sx - PAD);
+  const originY = snap(Math.min(...boxes.map((b) => b.rect.top)) + sy - PAD);
+  const right = Math.max(...boxes.map((b) => b.rect.right)) + sx + PAD;
+  const bottom = Math.max(...boxes.map((b) => b.rect.bottom)) + sy + PAD;
+  const w = Math.max(1, Math.ceil((right - originX) / scale));
+  const h = Math.max(1, Math.ceil((bottom - originY) / scale));
+  const placement = { originX, originY };
+
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return emptyMask(w, h, scale);
+  if (!ctx) return null;
 
   ctx.scale(1 / scale, 1 / scale);
+  // Draw in document coordinates relative to the grid origin.
+  ctx.translate(sx - originX, sy - originY);
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
-  for (const el of letters) {
-    const text = el.textContent ?? '';
-    const rect = el.getBoundingClientRect();
-    if (!text.trim() || rect.width === 0 || rect.bottom < 0 || rect.top > vh) continue;
-
+  for (const { el, text, rect } of boxes) {
     const style = getComputedStyle(el);
     ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const m = ctx.measureText(text);
@@ -115,5 +156,7 @@ export function buildTextMask(
   const rgba = ctx.getImageData(0, 0, w, h).data;
   const alpha = new Uint8ClampedArray(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3];
-  return maskFromAlpha(alpha, w, h, scale);
+  const mask = maskFromAlpha(alpha, w, h, scale, placement);
+  mask.setScroll(sx, sy);
+  return mask;
 }

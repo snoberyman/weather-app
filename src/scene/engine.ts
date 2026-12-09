@@ -146,12 +146,15 @@ export function createSceneEngine(
       levels = easeLevels(levels, target, dt);
     }
 
-    // Rebuilt here, at most once per frame, rather than in every resize or
-    // scroll event: layout is settled by now and bursts of events cost one build.
+    // Rebuilt here, at most once per frame, rather than in every resize event:
+    // layout is settled by now and bursts of events cost one build. Scrolling
+    // never rebuilds; the mask is in document coordinates and only needs the
+    // current offset.
     if (maskDirty) {
-      mask = letters.length ? buildTextMask(letters, width, height, maskScale) : null;
+      mask = letters.length ? buildTextMask(letters, maskScale) : null;
       maskDirty = false;
     }
+    mask?.setScroll(window.scrollX, window.scrollY);
 
     const c: LayerContext = {
       width,
@@ -221,11 +224,10 @@ export function createSceneEngine(
     resize();
     changed();
   };
-  const onScroll = () => {
-    // The canvases are fixed to the viewport while the letters scroll with the page.
-    maskDirty = true;
-    changed();
-  };
+  // The canvases are fixed to the viewport while the letters scroll with the
+  // page; the next frame picks up the new offset. Reduced motion has no loop,
+  // so it redraws its still frame here.
+  const onScroll = () => changed();
   const onVisibility = () => (document.hidden ? stop() : start());
   const onFontsLoaded = () => engine.refreshMask();
 

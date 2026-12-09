@@ -47,3 +47,12 @@ describe('fitHeroFontSize', () => {
     expect(fitHeroFontSize(0, 1440)).toBe(220)
   })
 })
+
+describe('HeroType unmount', () => {
+  it('tells the scene its letters are gone', () => {
+    const onLetters = vi.fn()
+    const { unmount } = render(<HeroType city="Oslo" temp="3°" line="" onLetters={onLetters} />)
+    unmount()
+    expect(onLetters).toHaveBeenLastCalledWith([])
+  })
+})

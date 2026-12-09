@@ -53,3 +53,33 @@ describe('maskFromAlpha', () => {
     expect(mask.topEdgeAt(0, 0)).toBeNull()
   })
 })
+
+describe('maskFromAlpha in document coordinates', () => {
+  // Grid whose top-left cell sits at document (100, 500).
+  const placed = () => maskFromAlpha(onePixel(), 4, 4, 1, { originX: 100, originY: 500 })
+
+  it('looks up viewport points through the current scroll offset', () => {
+    const mask = placed()
+    expect(mask.isSolid(102, 501)).toBe(true)
+    mask.setScroll(0, 300)
+    expect(mask.isSolid(102, 501)).toBe(false)
+    expect(mask.isSolid(102, 201)).toBe(true)
+  })
+
+  it('reports where the grid sits in the viewport', () => {
+    const mask = placed()
+    mask.setScroll(10, 300)
+    expect(mask.left).toBe(90)
+    expect(mask.top).toBe(200)
+  })
+
+  it('returns top edges and marks cells in viewport coordinates', () => {
+    const mask = placed()
+    mask.setScroll(0, 300)
+    expect(mask.topEdgeAt(102, 150)).toBe(201)
+    mask.markSolid(100.5, 200.5, 0.5)
+    expect(mask.isSolid(100, 200)).toBe(true)
+    mask.setScroll(0, 0)
+    expect(mask.isSolid(100, 500)).toBe(true)
+  })
+})
