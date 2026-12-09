@@ -6,8 +6,9 @@
 // dark sage, deep petrol, slate and aubergine.
 //
 // `ink` is the hero type colour and `inkSoft` the supporting text. The palette
-// tests hold every pairing to WCAG: ink and inkSoft at 4.5:1 on the sky, ink at
-// 3:1 over solid cloud and over the sky seen through the thickest fog.
+// tests hold every pairing to WCAG: ink and inkSoft at 4.5:1 on the sky,
+// inkSoft at 4.5:1 and ink at 3:1 over solid cloud, and the same floors when
+// fog covers both the text and what is behind it.
 import { mix } from './color';
 import type { SceneKind } from './types';
 
@@ -20,10 +21,15 @@ export interface Palette {
   cloud: string;
 }
 
-// The most opaque the fog layers may ever get, combined. Fog drifts in front
-// of the letters, so this cap is what keeps the hero readable through it; the
-// palette tests check ink against the sky blended with mist at this alpha.
+// The most opaque the fog layers may get, combined, over open sky.
 export const FOG_MAX_ALPHA = 0.55;
+
+// Fog drifts in front of the letters on the front canvas, so it fogs the text
+// as much as the sky behind it, and both converge on the mist colour. No
+// palette could keep text readable at FOG_MAX_ALPHA and still show fog over
+// a pale sky, so the fog layer thins itself over the hero letters and the
+// supporting line to this alpha. The palette tests check text contrast here.
+export const FOG_TEXT_ALPHA = 0.2;
 
 const DAY: Record<SceneKind, Palette> = {
   clear: {
@@ -51,12 +57,12 @@ const DAY: Record<SceneKind, Palette> = {
     cloud: '#d4d3e2',
   },
   fog: {
-    skyTop: '#b3c1b6',
-    skyBottom: '#ccd6ce',
-    ink: '#16201a',
-    inkSoft: '#2b3a30',
-    mist: '#f0f3ef',
-    cloud: '#dfe6e0',
+    skyTop: '#9bada1',
+    skyBottom: '#a7b9ad',
+    ink: '#0d130f',
+    inkSoft: '#161e19',
+    mist: '#edf5ef',
+    cloud: '#b3c5b9',
   },
   rain: {
     skyTop: '#1f4d58',
@@ -64,7 +70,7 @@ const DAY: Record<SceneKind, Palette> = {
     ink: '#f2f7f5',
     inkSoft: '#d5e6e6',
     mist: '#7f9da3',
-    cloud: '#3d6f7b',
+    cloud: '#376874',
   },
   snow: {
     skyTop: '#cfd6ee',
@@ -110,12 +116,12 @@ const NIGHT: Record<SceneKind, Palette> = {
     cloud: '#4a4452',
   },
   fog: {
-    skyTop: '#252f2b',
-    skyBottom: '#35413c',
-    ink: '#f1f5f2',
-    inkSoft: '#dde6e0',
-    mist: '#71807a',
-    cloud: '#47544f',
+    skyTop: '#18221d',
+    skyBottom: '#222c27',
+    ink: '#f6faf7',
+    inkSoft: '#e6ede8',
+    mist: '#8c9691',
+    cloud: '#333d38',
   },
   rain: {
     skyTop: '#0e2a2f',
@@ -131,7 +137,7 @@ const NIGHT: Record<SceneKind, Palette> = {
     ink: '#f4f6fd',
     inkSoft: '#d6dcf0',
     mist: '#7f8bab',
-    cloud: '#56627f',
+    cloud: '#505c78',
   },
   storm: {
     skyTop: '#1f0f27',

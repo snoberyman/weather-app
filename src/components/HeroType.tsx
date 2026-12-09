@@ -49,7 +49,9 @@ interface HeroTypeProps {
   city: string;
   temp: string;
   line: string;
-  onLetters: (letters: HTMLElement[]) => void;
+  // Glyph boxes for the text mask, plus other hero text (the supporting line)
+  // that effects drawn over the type must keep readable.
+  onLetters: (letters: HTMLElement[], textBoxes: HTMLElement[]) => void;
 }
 
 export default function HeroType({ city, temp, line, onLetters }: HeroTypeProps) {
@@ -61,11 +63,14 @@ export default function HeroType({ city, temp, line, onLetters }: HeroTypeProps)
   // After layout, hand the scene the letter boxes so it can rebuild its mask.
   useLayoutEffect(() => {
     if (!root.current) return;
-    onLetters(Array.from(root.current.querySelectorAll<HTMLElement>(".glyph")));
-  }, [city, temp, citySize, tempSize, onLetters]);
+    onLetters(
+      Array.from(root.current.querySelectorAll<HTMLElement>(".glyph")),
+      Array.from(root.current.querySelectorAll<HTMLElement>(".hero-line")),
+    );
+  }, [city, temp, line, citySize, tempSize, onLetters]);
 
   // Once the hero is gone the scene must stop colliding with its old letters.
-  useLayoutEffect(() => () => onLetters([]), [onLetters]);
+  useLayoutEffect(() => () => onLetters([], []), [onLetters]);
 
   // Words stay whole; a long multi-word name wraps at its spaces.
   const words = city.split(" ");

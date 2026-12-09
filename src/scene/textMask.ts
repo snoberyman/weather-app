@@ -11,12 +11,22 @@
 // rather than rebuilding on every scroll frame, the mask is told the current
 // scroll offset and translates the viewport points layers ask about.
 
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface TextMask {
   readonly width: number; // CSS px covered by the grid
   readonly height: number;
   readonly scale: number; // CSS px per cell
   readonly left: number; // viewport position of the grid's top-left corner
   readonly top: number;
+  // Other hero text (the supporting line) that particles ignore but effects
+  // drawn over the text, such as fog, must keep readable. Viewport coordinates.
+  readonly textBoxes: Box[];
   setScroll(x: number, y: number): void; // current window scroll, in CSS px
   // The methods below take and return viewport coordinates.
   isSolid(x: number, y: number): boolean;
@@ -29,6 +39,7 @@ export interface MaskPlacement {
   originX?: number; // document position of the grid's top-left corner
   originY?: number;
   threshold?: number; // alpha at or above which a cell is solid
+  textBoxes?: Box[]; // in document coordinates
 }
 
 export function maskFromAlpha(
@@ -36,7 +47,7 @@ export function maskFromAlpha(
   w: number,
   h: number,
   scale: number,
-  { originX = 0, originY = 0, threshold = 128 }: MaskPlacement = {},
+  { originX = 0, originY = 0, threshold = 128, textBoxes = [] }: MaskPlacement = {},
 ): TextMask {
   const base = new Uint8Array(w * h);
   for (let i = 0; i < base.length; i++) base[i] = alpha[i] >= threshold ? 1 : 0;
@@ -60,6 +71,9 @@ export function maskFromAlpha(
     },
     get top() {
       return originY - scrollY;
+    },
+    get textBoxes() {
+      return textBoxes.map((b) => ({ ...b, x: b.x - scrollX, y: b.y - scrollY }));
     },
     setScroll(x, y) {
       scrollX = x;
@@ -105,9 +119,17 @@ const PAD = 64;
 // an inline-block, so the DOM applies no kerning between them); the error grows
 // along the word until the last letters miss by several pixels. Per-glyph drawing
 // pins every letter to its measured box, so drift cannot accumulate.
-export function buildTextMask(letters: HTMLElement[], scale: number): TextMask | null {
+export function buildTextMask(
+  letters: HTMLElement[],
+  scale: number,
+  textEls: HTMLElement[] = [],
+): TextMask | null {
   const sx = window.scrollX;
   const sy = window.scrollY;
+  const textBoxes = textEls
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0)
+    .map((r) => ({ x: r.left + sx, y: r.top + sy, width: r.width, height: r.height }));
   const boxes = letters
     .map((el) => ({ el, text: el.textContent ?? '', rect: el.getBoundingClientRect() }))
     .filter((b) => b.text.trim() && b.rect.width > 0);
@@ -122,7 +144,7 @@ export function buildTextMask(letters: HTMLElement[], scale: number): TextMask |
   const bottom = Math.max(...boxes.map((b) => b.rect.bottom)) + sy + PAD;
   const w = Math.max(1, Math.ceil((right - originX) / scale));
   const h = Math.max(1, Math.ceil((bottom - originY) / scale));
-  const placement = { originX, originY };
+  const placement = { originX, originY, textBoxes };
 
   const canvas = document.createElement('canvas');
   canvas.width = w;

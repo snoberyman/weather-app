@@ -83,3 +83,20 @@ describe('maskFromAlpha in document coordinates', () => {
     expect(mask.isSolid(100, 500)).toBe(true)
   })
 })
+
+describe('text boxes', () => {
+  it('reports supporting-text boxes in viewport coordinates as the page scrolls', () => {
+    const mask = maskFromAlpha(onePixel(), 4, 4, 1, {
+      originX: 100,
+      originY: 500,
+      textBoxes: [{ x: 120, y: 560, width: 300, height: 20 }],
+    })
+    expect(mask.textBoxes).toEqual([{ x: 120, y: 560, width: 300, height: 20 }])
+    mask.setScroll(0, 300)
+    expect(mask.textBoxes).toEqual([{ x: 120, y: 260, width: 300, height: 20 }])
+  })
+
+  it('has none by default', () => {
+    expect(maskFromAlpha(onePixel(), 4, 4, 1).textBoxes).toEqual([])
+  })
+})

@@ -20,7 +20,12 @@ const debugMask = () =>
 
 const canvasClass = "pointer-events-none fixed inset-0 h-full w-full";
 
-export default function WeatherScene({ letters }: { letters: HTMLElement[] }) {
+interface WeatherSceneProps {
+  letters: HTMLElement[];
+  textBoxes: HTMLElement[];
+}
+
+export default function WeatherScene({ letters, textBoxes }: WeatherSceneProps) {
   const backRef = useRef<HTMLCanvasElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<SceneEngine | null>(null);
@@ -61,8 +66,8 @@ export default function WeatherScene({ letters }: { letters: HTMLElement[] }) {
   }, [params]);
 
   useEffect(() => {
-    engineRef.current?.setLetters(letters);
-  }, [letters]);
+    engineRef.current?.setLetters(letters, textBoxes);
+  }, [letters, textBoxes]);
 
   return (
     <>

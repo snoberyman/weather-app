@@ -32,7 +32,9 @@ export interface Layer {
 
 export interface SceneEngine {
   setParams(p: SceneParams): void;
-  setLetters(letters: HTMLElement[]): void;
+  // Glyphs to build the mask from, and other hero text (the supporting line)
+  // that particles ignore but effects drawn over the text must keep readable.
+  setLetters(letters: HTMLElement[], textBoxes?: HTMLElement[]): void;
   refreshMask(): void;
   clearWeather(ms?: number): Promise<void>;
   setReducedMotion(on: boolean): void;
@@ -89,6 +91,7 @@ export function createSceneEngine(
   let levels: Levels = ZERO_LEVELS;
   let target: Levels = ZERO_LEVELS;
   let letters: HTMLElement[] = [];
+  let textEls: HTMLElement[] = [];
   let mask: TextMask | null = null;
   let maskDirty = true;
   let width = 0;
@@ -154,7 +157,7 @@ export function createSceneEngine(
     // never rebuilds; the mask is in document coordinates and only needs the
     // current offset.
     if (maskDirty) {
-      mask = letters.length ? buildTextMask(letters, maskScale) : null;
+      mask = letters.length ? buildTextMask(letters, maskScale, textEls) : null;
       maskDirty = false;
     }
     mask?.setScroll(window.scrollX, window.scrollY);
@@ -244,7 +247,7 @@ export function createSceneEngine(
     if (!observer) return;
     observer.disconnect();
     const watched = new Set<Element>([document.documentElement]);
-    for (const el of letters) {
+    for (const el of [...letters, ...textEls]) {
       for (let node: Element | null = el; node && !watched.has(node); node = node.parentElement) {
         watched.add(node);
       }
@@ -268,8 +271,9 @@ export function createSceneEngine(
       finishClearing();
       changed();
     },
-    setLetters(next) {
+    setLetters(next, boxes = []) {
       letters = next;
+      textEls = boxes;
       observeLetters();
       engine.refreshMask();
     },

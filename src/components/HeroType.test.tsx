@@ -53,6 +53,22 @@ describe('HeroType unmount', () => {
     const onLetters = vi.fn()
     const { unmount } = render(<HeroType city="Oslo" temp="3°" line="" onLetters={onLetters} />)
     unmount()
-    expect(onLetters).toHaveBeenLastCalledWith([])
+    expect(onLetters).toHaveBeenLastCalledWith([], [])
+  })
+})
+
+describe('HeroType text boxes', () => {
+  it('reports the supporting line so effects can keep it readable', () => {
+    const onLetters = vi.fn()
+    render(<HeroType city="Oslo" temp="3°" line="Light snow" onLetters={onLetters} />)
+    const boxes = onLetters.mock.calls.at(-1)![1] as HTMLElement[]
+    expect(boxes).toHaveLength(1)
+    expect(boxes[0]).toHaveTextContent('Light snow')
+  })
+
+  it('reports no boxes when there is no supporting line', () => {
+    const onLetters = vi.fn()
+    render(<HeroType city="Oslo" temp="3°" line="" onLetters={onLetters} />)
+    expect(onLetters.mock.calls.at(-1)![1]).toEqual([])
   })
 })

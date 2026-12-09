@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { selectHero } from "./app/selectors";
 import { useAppDispatch, useAppSelector } from "./app/store";
@@ -47,7 +47,14 @@ function useDevScenePreview() {
 const App = () => {
   useDevScenePreview();
   const hero = debugHero(useAppSelector(selectHero));
-  const [letters, setLetters] = useState<HTMLElement[]>([]);
+  const [heroEls, setHeroEls] = useState<{ letters: HTMLElement[]; textBoxes: HTMLElement[] }>({
+    letters: [],
+    textBoxes: [],
+  });
+  const onLetters = useCallback(
+    (letters: HTMLElement[], textBoxes: HTMLElement[]) => setHeroEls({ letters, textBoxes }),
+    [],
+  );
   const [fontLoaded, setFontLoaded] = useState(false); // state to check if font have loaded
   const [isCalled, setIsCalled] = useState<boolean>(false); // state to check if API has been called once
   const [unitSystem, setUnitSystem] = useState<string>("Metric"); // state to check if API has been called once
@@ -62,13 +69,13 @@ const App = () => {
 
   return (
     <>
-      <WeatherScene letters={letters} />
+      <WeatherScene letters={heroEls.letters} textBoxes={heroEls.textBoxes} />
       {hero && (
         <HeroType
           city={hero.city}
           temp={hero.temp}
           line={hero.line}
-          onLetters={setLetters}
+          onLetters={onLetters}
         />
       )}
       {/* The old interface, kept above the scene canvases until the redesign replaces it. */}
