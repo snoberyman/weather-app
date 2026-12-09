@@ -16,15 +16,24 @@ describe('QualityMonitor', () => {
     expect(new QualityMonitor().tier).toBe(2)
   })
 
-  it('drops a tier after 2.1 s of 25 ms frames', () => {
+  it('drops a tier after 2.1 s of 25 ms frames once warmed up', () => {
     const m = new QualityMonitor()
-    run(m, 25, 2.1)
+    run(m, 25, 5.1)
+    expect(m.tier).toBe(1)
+  })
+
+  it('does not judge the warm-up: slow load frames cost no tier', () => {
+    const m = new QualityMonitor()
+    let now = run(m, 60, 2.9) // page load: ~17 fps
+    now = run(m, 16, 2.5, now)
+    expect(m.tier).toBe(2)
+    run(m, 25, 2.1, now) // the scene itself is slow: that still counts
     expect(m.tier).toBe(1)
   })
 
   it('ignores a single 40 ms spike', () => {
     const m = new QualityMonitor()
-    let now = run(m, 16, 1)
+    let now = run(m, 16, 4)
     now += 40
     m.sample(40, now)
     run(m, 16, 2, now)

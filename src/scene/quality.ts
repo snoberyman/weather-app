@@ -7,6 +7,11 @@
 // recovered because it is drawing less would slow down again at the higher tier,
 // and the scene would oscillate between tiers, which looks worse than staying
 // slightly simpler for the rest of the visit.
+//
+// Because a drop is permanent, the first seconds after the loop starts are not
+// judged at all. They measure page load (fonts, the first weather render, noise
+// tiles building), not what the scene costs; on a 4x-throttled phone profile
+// that one-off work alone used to cost a full tier for the whole visit.
 
 export type Tier = 0 | 1 | 2; // 2 = full
 
@@ -19,15 +24,20 @@ export class QualityMonitor {
   tier: Tier = 2;
   private samples: Sample[] = [];
   private windowStart: number | null = null;
+  private firstAt: number | null = null;
   private readonly thresholdMs: number;
   private readonly windowMs: number;
+  private readonly warmupMs: number;
 
-  constructor(thresholdMs = 20, windowMs = 2000) {
+  constructor(thresholdMs = 20, windowMs = 2000, warmupMs = 3000) {
     this.thresholdMs = thresholdMs;
     this.windowMs = windowMs;
+    this.warmupMs = warmupMs;
   }
 
   sample(frameMs: number, now: number): Tier {
+    this.firstAt ??= now;
+    if (now - this.firstAt < this.warmupMs) return this.tier;
     if (this.windowStart === null) this.windowStart = now - frameMs;
     this.samples.push({ at: now, ms: frameMs });
     while (this.samples.length && this.samples[0].at <= now - this.windowMs) this.samples.shift();
