@@ -7,6 +7,7 @@ import { lazy, Suspense, useMemo } from 'react'
 import { useAppSelector } from '../../app/store'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import type { Palette } from '../../scene/palettes'
+import ChartBoundary from './ChartBoundary'
 import { chartColours } from './chartTheme'
 import HourlyStrip from './HourlyStrip'
 import Section from './Section'
@@ -14,7 +15,8 @@ import ThreeDay from './ThreeDay'
 
 // The charts live below the fold, and ApexCharts is most of the bundle, so
 // they load in their own chunk instead of delaying the first screen. Each
-// placeholder holds the chart's height so nothing jumps when it arrives.
+// placeholder holds the chart's height so nothing jumps when it arrives, and
+// a boundary leaves the slot empty if the chunk fails to load.
 const WindChart = lazy(() => import('./WindChart'))
 const RainChart = lazy(() => import('./RainChart'))
 const chartSlot = (height: number) => <div style={{ height }} aria-hidden="true" />
@@ -51,9 +53,11 @@ export default function Details({ palette }: DetailsProps) {
             title="Wind"
             caption={`Hourly wind speed in ${metric ? 'km/h' : 'mph'}, today and the next two days.`}
           >
-            <Suspense fallback={chartSlot(300)}>
-              <WindChart forecast={forecast} units={units} colours={colours} reducedMotion={reducedMotion} />
-            </Suspense>
+            <ChartBoundary>
+              <Suspense fallback={chartSlot(300)}>
+                <WindChart forecast={forecast} units={units} colours={colours} reducedMotion={reducedMotion} />
+              </Suspense>
+            </ChartBoundary>
           </Section>
           <Section
             title="Rain"
@@ -63,9 +67,11 @@ export default function Details({ palette }: DetailsProps) {
                 : 'Rain per hour. Light is under 0.1 in, moderate up to 0.3 in, heavy above that.'
             }
           >
-            <Suspense fallback={chartSlot(260)}>
-              <RainChart forecast={forecast} units={units} colours={colours} reducedMotion={reducedMotion} />
-            </Suspense>
+            <ChartBoundary>
+              <Suspense fallback={chartSlot(260)}>
+                <RainChart forecast={forecast} units={units} colours={colours} reducedMotion={reducedMotion} />
+              </Suspense>
+            </ChartBoundary>
           </Section>
         </div>
       </div>

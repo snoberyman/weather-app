@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTemp, formatWind } from './format';
+import { cityName, formatTemp, formatWind } from './format';
 
 describe('formatTemp', () => {
   it('uses a real minus sign (U+2212) for negatives', () => {
@@ -22,5 +22,15 @@ describe('formatWind', () => {
   });
   it('reads mph for imperial', () => {
     expect(formatWind(12, 7, 'SW', 'imperial')).toBe('7 mph from the SW');
+  });
+});
+
+describe('cityName', () => {
+  it('drops the numbered suffix WeatherAPI adds to some IP lookups', () => {
+    expect(cityName("Mek'erka (1)")).toBe("Mek'erka");
+  });
+  it('leaves ordinary names alone', () => {
+    expect(cityName('Paris')).toBe('Paris');
+    expect(cityName('Region (East)')).toBe('Region (East)');
   });
 });

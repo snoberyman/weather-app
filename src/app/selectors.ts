@@ -2,7 +2,7 @@
 // "what should we show" logic (preview override, unit choice) so components
 // stay presentational.
 import { createSelector } from "@reduxjs/toolkit";
-import { formatTemp, formatWind } from "../lib/format";
+import { cityName, formatTemp, formatWind } from "../lib/format";
 import { mapCondition } from "../scene/conditions";
 import { sunProgress } from "../scene/sun";
 import type { SceneCondition, SceneKind, SceneParams } from "../scene/types";
@@ -80,7 +80,7 @@ export const selectHero: (
     );
     const value = metric ? current.temp_c : current.temp_f;
     return {
-      city: location.name,
+      city: cityName(location.name),
       temp: formatTemp(value, units),
       tempValue: value === null ? null : Math.round(value),
       line: `${current.condition.text}, feels like ${feels}. Wind ${wind}`,

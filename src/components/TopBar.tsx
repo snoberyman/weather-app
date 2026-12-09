@@ -30,7 +30,7 @@ const TopBar = () => {
         solid ? 'border-b border-[var(--rule)] bg-[var(--surface)]' : ''
       }`}
     >
-      <span className="hidden pt-2 text-sm font-semibold tracking-wide sm:block">Living weather</span>
+      <span className="hidden pt-2 text-sm font-semibold tracking-wide sm:block">Live Weather</span>
       <SearchBox />
       <UnitToggle />
     </header>

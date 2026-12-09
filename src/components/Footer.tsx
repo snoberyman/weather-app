@@ -15,7 +15,7 @@ const Footer = () => (
             WeatherAPI
           </a>
         </p>
-        <p>Your starting city is estimated from your connection. Nothing is stored.</p>
+        <p>Your starting city is estimated from your connection and isn't saved.</p>
       </div>
     </div>
   </footer>
