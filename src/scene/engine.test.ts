@@ -110,6 +110,18 @@ describe('clearWeather', () => {
     expect(done).toHaveBeenCalled()
   })
 
+  // Turning on reduced motion stops the loop, so a clear in flight would never
+  // reach its end; the city change waiting on it must not stall.
+  it('resolves and jumps to clear when reduced motion turns on mid-clear', async () => {
+    const done = vi.fn()
+    void engine.clearWeather(500).then(done)
+    pump(1)
+    engine.setReducedMotion(true)
+    await Promise.resolve()
+    expect(done).toHaveBeenCalled()
+    expect(last!.levels.rain).toBe(0)
+  })
+
   it('resolves immediately while the tab is hidden', async () => {
     setHidden(true)
     const done = vi.fn()
