@@ -1,7 +1,7 @@
 # Live Weather redesign: the weather happens to the words
 
 Date: 2026-12-09
-Status: draft for approval
+Status: approved 2026-12-09
 
 ## Intent
 
