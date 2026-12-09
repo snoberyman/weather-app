@@ -100,7 +100,11 @@ const SearchBox = () => {
           autoComplete="off"
           placeholder="Search for a city"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            // Typing is a new query even if a pick had just set the same text.
+            skipSearch.current = false
+            setText(e.target.value)
+          }}
           onKeyDown={onKeyDown}
           onBlur={() => setOpen(false)}
           className="w-full rounded-md border border-[var(--ink)] bg-[color-mix(in_srgb,var(--sky-top,#fff)_92%,var(--ink,#000))] px-3 py-2 pr-9 text-base text-[var(--ink)] placeholder:text-[var(--ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"

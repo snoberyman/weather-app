@@ -94,3 +94,24 @@ describe('loadWeather thunk', () => {
     expect(state.error?.retryable).toBe(true);
   });
 });
+
+describe('latest request wins', () => {
+  const other = { location: { name: 'Oslo' } } as WeatherData;
+  const start = (...ids: string[]) =>
+    ids.reduce((st, id) => reducer(st, loadWeather.pending(id, id)), initial);
+
+  it('ignores a slow earlier request that resolves after a newer one', () => {
+    let st = start('first-load', 'oslo');
+    st = reducer(st, loadWeather.fulfilled(other, 'oslo', 'oslo'));
+    st = reducer(st, loadWeather.fulfilled(data, 'first-load', undefined));
+    expect(st.data).toBe(other);
+  });
+
+  it('ignores a stale rejection after a newer success', () => {
+    let st = start('first-load', 'oslo');
+    st = reducer(st, loadWeather.fulfilled(other, 'oslo', 'oslo'));
+    st = reducer(st, loadWeather.rejected(null, 'first-load', undefined, { message: 'x', retryable: true }));
+    expect(st.error).toBeNull();
+    expect(st.status).toBe('ready');
+  });
+});

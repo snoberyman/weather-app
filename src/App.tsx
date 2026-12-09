@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { selectHero } from "./app/selectors";
 import { useAppDispatch, useAppSelector } from "./app/store";
@@ -49,7 +49,11 @@ function useDevScenePreview() {
 // First visit: no query, so the function picks a city from the visitor's IP.
 function useFirstLoad() {
   const dispatch = useAppDispatch();
+  // StrictMode runs effects twice in development; the ref keeps it to one request.
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     dispatch(loadWeather());
   }, [dispatch]);
 }
