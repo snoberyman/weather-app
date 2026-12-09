@@ -11,11 +11,12 @@ const DayForecast = ({
   isCalled: boolean;
   unitSystem: string;
 }) => {
-  const weather = useSelector((state: RootState) => state.weather);
-  const forecast = weather.forecast.forecastday;
+  const weather = useSelector((state: RootState) => state.weather.data);
+  const forecast = weather?.forecast.forecastday;
 
-  const forecastDay2 = forecast[1];
-  const forecastDay3 = forecast[2];
+  const empty = { date: "", day: { avgtemp_c: 0, avgtemp_f: 0, condition: { text: "", icon: "" } } };
+  const forecastDay2 = forecast?.[1] ?? empty;
+  const forecastDay3 = forecast?.[2] ?? empty;
 
   return (
     <WeatherBoxMain isCalled={isCalled}>

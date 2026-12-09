@@ -12,9 +12,9 @@ const MainOutput = ({
   isCalled: boolean;
   unitSystem: string;
 }) => {
-  const weather = useSelector((state: RootState) => state.weather);
+  const weather = useSelector((state: RootState) => state.weather.data);
 
-  const localtime = weather.location.localtime;
+  const localtime = weather?.location.localtime ?? "";
   const dateTime = localtime?.split(" "); // get date and time
   const date = dateTime[0];
   let time = dateTime[1] || "00:00"; // set default time to 00:00
@@ -32,11 +32,11 @@ const MainOutput = ({
         <div className="grid grid-cols-2 grid-rows-1 gap-4 col-start-1 row-start-1 ">
           <div className="flex flex-col text-left ">
             <h2 className="text-xl/10 max-sm:text-sm">
-              {weather.location.name}
+              {weather?.location.name}
             </h2>
             <h4 className="text-lg max-sm:text-sm">
-              {weather.location.region}
-              {weather.location.region ? "," : ""} {weather.location.country}
+              {weather?.location.region}
+              {weather?.location.region ? "," : ""} {weather?.location.country}
             </h4>
           </div>
           <div className="flex flex-col text-right">
@@ -51,19 +51,19 @@ const MainOutput = ({
               title={"Current temp."}
               temp={
                 unitSystem === "Metric"
-                  ? weather.current.temp_c + "°C"
-                  : weather.current.temp_f + "°F"
+                  ? weather?.current.temp_c + "°C"
+                  : weather?.current.temp_f + "°F"
               }
             />
           </div>
           <div className="flex flex-col ">
             <WeatherBoxLarge
-              text={weather.current.condition.text}
-              icon={weather.current.condition.icon}
+              text={weather?.current.condition.text ?? ""}
+              icon={weather?.current.condition.icon ?? ""}
             />
           </div>
           <div className="flex flex-col ">
-            <WeatherBoxLarge percentage={weather.current.humidity} />
+            <WeatherBoxLarge percentage={weather?.current.humidity ?? null} />
           </div>
         </div>
         {/* Hourly temperature Info */}
@@ -112,8 +112,8 @@ const MainOutput = ({
         {/* Map */}
         <div className=" col-start-1 xl:col-start-2 row-span-3">
           <Map
-            latitude={weather.location.lat}
-            longitude={weather.location.lon}
+            latitude={weather?.location.lat ?? null}
+            longitude={weather?.location.lon ?? null}
           />
         </div>
       </div>

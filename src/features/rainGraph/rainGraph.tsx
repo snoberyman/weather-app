@@ -13,9 +13,10 @@ function RainGraph({
   isCalled: boolean;
   unitSystem: string;
 }) {
-  const weather = useSelector((state: RootState) => state.weather);
+  const weather = useSelector((state: RootState) => state.weather.data);
+  const days = weather?.forecast.forecastday ?? [];
 
-  const rainData = weather.forecast.forecastday.map((day: ForecastDay) =>
+  const rainData = days.map((day: ForecastDay) =>
     day.hour.map((hour: HourData, index: number) => ({
       x: `${index}:00`, // Hour label
       y: unitSystem === "Metric" ? hour.precip_mm : hour.precip_in, // Rainfall value
@@ -134,15 +135,15 @@ function RainGraph({
   // Prepare series data for the heatmap
   const series = [
     {
-      name: weather.forecast.forecastday[2].date,
+      name: days[2]?.date,
       data: rainData[2],
     },
     {
-      name: weather.forecast.forecastday[1].date,
+      name: days[1]?.date,
       data: rainData[1],
     },
     {
-      name: weather.forecast.forecastday[0].date,
+      name: days[0]?.date,
       data: rainData[0],
     },
   ];

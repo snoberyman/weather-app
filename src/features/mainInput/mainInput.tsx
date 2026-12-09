@@ -1,9 +1,6 @@
 import { useState, useEffect } from "react";
-import { useDispatch } from "react-redux";
-import { setCurrent, setLocation, setForecast } from "../../app/weatherSlice"; // import weather redux slice
-import { WeatherData } from "../../types/weatherTypes"; // Import the weather data interface (types)
-
-import { fetchWeatherData } from "../../services/weatherService"; // Import the new service function
+import { useAppDispatch } from "../../app/store";
+import { loadWeather } from "../../app/weatherSlice";
 
 import InputField from "../../components/weatherInput/inputField";
 import WeatherButton from "../../components/weatherInput/weatherButton";
@@ -15,7 +12,7 @@ interface MainInputProps {
 }
 
 function MainInput({ fontLoaded, isCalled, setIsCalled }: MainInputProps) {
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
   const [loaded, setLoaded] = useState<boolean>(false); // sates to wait for fonts to be loaded before enabling transition
   const [inputValue, setInputValue] = useState<string>(""); // state to capture input field value
@@ -65,43 +62,14 @@ function MainInput({ fontLoaded, isCalled, setIsCalled }: MainInputProps) {
     }
     // Fetch weather data from the API
     try {
-      const weatherData: WeatherData = await fetchWeatherData(inputValue); // use fetchWeatherData service function
-      const { current, location, forecast } = weatherData;
+      await dispatch(loadWeather(inputValue)).unwrap();
 
       setIsCalled(true); // Set API called state to true
       setIsError(false); // Reset error state
-
-      // Dispatch the current weather data to redux store
-      dispatch(
-        setCurrent({
-          temp_c: current.temp_c,
-          temp_f: current.temp_f,
-          humidity: current.humidity,
-          condition: {
-            text: current.condition.text,
-            icon: current.condition.icon,
-          },
-        })
-      );
-      // Dispatch the location data to redux store
-      dispatch(
-        setLocation({
-          name: location.name,
-          country: location.country,
-          region: location.region,
-          localtime: location.localtime,
-          lon: location.lon,
-          lat: location.lat,
-        })
-      );
-      // Dispatch the forecast data (next 3 days) to redux store
-      dispatch(setForecast({ forecastday: forecast.forecastday }));
     } catch (error) {
-      if (error instanceof Error) {
-        setIsError(true);
-        setErrorMessage(error.message);
-      }
-      // console.error("Error fetching weather data:", error);
+      // unwrap() rethrows the thunk's rejected payload: { message, retryable }
+      setIsError(true);
+      setErrorMessage((error as { message: string }).message);
     } finally {
       // Reset the button clicked state and input value after the request completes
       setIsButtonClicked(false);

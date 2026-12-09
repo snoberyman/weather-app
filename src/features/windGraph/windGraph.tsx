@@ -13,9 +13,10 @@ function WindGraph({
   isCalled: boolean;
   unitSystem: string;
 }) {
-  const weather = useSelector((state: RootState) => state.weather);
+  const weather = useSelector((state: RootState) => state.weather.data);
+  const days = weather?.forecast.forecastday ?? [];
 
-  const windData = weather.forecast.forecastday.map(
+  const windData = days.map(
     (day: ForecastDay) =>
       day.hour.map((hour: HourData) =>
         unitSystem === "Metric" ? hour.wind_kph : hour.wind_mph
@@ -122,15 +123,15 @@ function WindGraph({
   // Prepare series data for the area chart
   const series = [
     {
-      name: weather.forecast.forecastday[0].date,
+      name: days[0]?.date,
       data: dayData.day1,
     },
     {
-      name: weather.forecast.forecastday[1].date,
+      name: days[1]?.date,
       data: dayData.day2,
     },
     {
-      name: weather.forecast.forecastday[2].date,
+      name: days[2]?.date,
       data: dayData.day3,
     },
   ];
