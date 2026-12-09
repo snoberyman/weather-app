@@ -22,3 +22,35 @@ body {
   background: #f3f3f3;
   color: #212d40;
 }
+
+/* Hero display type. Every character is an inline-block `.glyph` so the scene
+   can measure its box; `.glyph-inner` must be inline-block too, because CSS
+   transforms (letter lean) do not apply to plain inline elements. */
+.hero-type {
+  font-family: "Bricolage Grotesque", "Archivo", sans-serif;
+  font-weight: 800;
+  font-optical-sizing: auto;
+  line-height: 0.95;
+  text-align: left;
+}
+
+.hero-city,
+.hero-temp {
+  margin: 0;
+  letter-spacing: normal;
+}
+
+.hero-line {
+  font-family: "Archivo", sans-serif;
+  font-size: 1.125rem;
+  margin: 0.75rem 0 0;
+}
+
+.glyph,
+.glyph-inner {
+  display: inline-block;
+}
+
+.glyph-inner {
+  transform-origin: 50% 100%;
+}

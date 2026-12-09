@@ -1,0 +1,59 @@
+// Mounts the two scene canvases and the engine that draws on them. React's job
+// ends at lifecycle and inputs: create the engine once, pass it new parameters
+// and letters when they change, destroy it on unmount. The hero text sits
+// between the canvases (z-index 1), so weather can pass behind and in front.
+import { useEffect, useRef } from "react";
+import { selectSceneParams } from "../app/selectors";
+import { useAppSelector } from "../app/store";
+import { useReducedMotion } from "../hooks/useReducedMotion";
+import { createSceneEngine, type Layer, type SceneEngine } from "../scene/engine";
+import { createMaskDebugLayer } from "../scene/layers/maskDebug";
+
+const debugMask = () =>
+  new URLSearchParams(window.location.search).get("debug") === "mask";
+
+const canvasClass = "pointer-events-none fixed inset-0 h-full w-full";
+
+export default function WeatherScene({ letters }: { letters: HTMLElement[] }) {
+  const backRef = useRef<HTMLCanvasElement>(null);
+  const frontRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<SceneEngine | null>(null);
+  const params = useAppSelector(selectSceneParams);
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!backRef.current || !frontRef.current) return;
+    const debug = debugMask();
+    const layers: Layer[] = debug ? [createMaskDebugLayer()] : [];
+    const engine = createSceneEngine(backRef.current, frontRef.current, {
+      reducedMotion: false,
+      layers,
+      // A one-pixel grid makes the overlay a precise alignment check.
+      maskScale: debug ? 1 : 2,
+    });
+    engineRef.current = engine;
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    engineRef.current?.setReducedMotion(reducedMotion);
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    if (params) engineRef.current?.setParams(params);
+  }, [params]);
+
+  useEffect(() => {
+    engineRef.current?.setLetters(letters);
+  }, [letters]);
+
+  return (
+    <>
+      <canvas ref={backRef} aria-hidden="true" className={`${canvasClass} z-0`} />
+      <canvas ref={frontRef} aria-hidden="true" className={`${canvasClass} z-[2]`} />
+    </>
+  );
+}

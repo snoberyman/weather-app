@@ -18,3 +18,25 @@ export interface SceneParams extends SceneCondition {
   windDegree: number;
   sunProgress: number | null; // 0 at sunrise … 1 at sunset, null at night
 }
+
+// How much of each effect is on screen, eased over time so scenes blend rather
+// than switch. 0 is off and 1 is a typical amount; rain and snow reach 2 when heavy.
+export interface Levels {
+  clouds: number;
+  fog: number;
+  rain: number;
+  snow: number;
+  storm: number;
+  stars: number;
+  sun: number;
+}
+
+// Per-frame values the engine publishes for DOM effects on the hero letters.
+export interface FrameState {
+  time: number; // seconds since the engine started
+  gust: number; // -1..1, a slowly varying gust signal
+  windKph: number;
+  flash: number; // 0..1 lightning brightness
+  sunProgress: number | null;
+  cloudShadowX: number; // 0..1 position of the cloud shadow sweep
+}

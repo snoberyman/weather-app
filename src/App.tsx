@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 
+import { selectHero } from "./app/selectors";
+import { useAppSelector } from "./app/store";
+import HeroType from "./components/HeroType";
+import WeatherScene from "./components/WeatherScene";
+
 import Header from "./components/header/header";
 import MainInput from "./features/mainInput/mainInput";
 import MainOutpt from "./features/mainOutput/mainOutput";
@@ -9,7 +14,24 @@ import WindGraph from "./features/windGraph/windGraph";
 import UnitSelector from "./components/unitSelector/UnitSelector";
 import Footer from "./components/footer/footer";
 
+type Hero = { city: string; temp: string; line: string };
+
+// Development aid for checking mask alignment without searching:
+// `?debug=mask&city=São Paulo&temp=−12°` replaces the hero text.
+function debugHero(hero: Hero | null): Hero | null {
+  if (!import.meta.env.DEV) return hero;
+  const q = new URLSearchParams(window.location.search);
+  if (q.get("debug") !== "mask" || (!q.has("city") && !q.has("temp"))) return hero;
+  return {
+    city: q.get("city") ?? hero?.city ?? "",
+    temp: q.get("temp") ?? hero?.temp ?? "",
+    line: hero?.line ?? "",
+  };
+}
+
 const App = () => {
+  const hero = debugHero(useAppSelector(selectHero));
+  const [letters, setLetters] = useState<HTMLElement[]>([]);
   const [fontLoaded, setFontLoaded] = useState(false); // state to check if font have loaded
   const [isCalled, setIsCalled] = useState<boolean>(false); // state to check if API has been called once
   const [unitSystem, setUnitSystem] = useState<string>("Metric"); // state to check if API has been called once
@@ -24,6 +46,15 @@ const App = () => {
 
   return (
     <>
+      <WeatherScene letters={letters} />
+      {hero && (
+        <HeroType
+          city={hero.city}
+          temp={hero.temp}
+          line={hero.line}
+          onLetters={setLetters}
+        />
+      )}
       <UnitSelector isCalled={isCalled} setUnitSystem={setUnitSystem} />
       <Header fontLoaded={fontLoaded} />
       <div className="flex flex-col items-center justify-center h-full ">
