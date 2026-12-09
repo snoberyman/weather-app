@@ -1,6 +1,6 @@
-// "Preview other weather": a disclosure menu fixed to the bottom right that
-// lets a visitor play any of the seven scenes (day or night) over the current
-// city. It only sets the store's preview; the hero text and details keep the
+// "Preview other weather": a disclosure menu in the bottom-right corner of
+// the first screen that lets a visitor play any of the seven scenes (day or
+// night) over the current city. It only sets the store's preview; the hero text and details keep the
 // real data, and the engine eases between scenes like any other param change.
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../app/store'
@@ -17,9 +17,9 @@ const SCENES: { kind: SceneKind; label: string }[] = [
   { kind: 'storm', label: 'Thunderstorm' },
 ]
 
-// Solid, mostly sky-tinted fill so the text keeps 4.5:1 over every scene,
-// the same recipe as the search input (no frosted glass).
-const SURFACE = 'border border-[var(--ink)] bg-[color-mix(in_srgb,var(--sky-top,#fff)_92%,var(--ink,#000))] text-[var(--ink)]'
+// The shared solid surface (src/lib/surface.ts), so the text keeps 4.5:1
+// over every scene, the same as the search input (no frosted glass).
+const SURFACE = 'border border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)]'
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]'
 const PRESSED = 'aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--sky-top,#000)]'
 
@@ -79,7 +79,7 @@ const PreviewMenu = () => {
     // column-reverse draws it above the button.
     <div
       ref={rootRef}
-      className="fixed bottom-4 right-4 z-[20] flex flex-col-reverse items-end gap-2 font-['Archivo',sans-serif] sm:bottom-6 sm:right-8"
+      className="absolute bottom-4 right-4 z-[10] flex flex-col-reverse items-end gap-2 font-['Archivo',sans-serif] sm:bottom-6 sm:right-8"
     >
       <button
         ref={buttonRef}

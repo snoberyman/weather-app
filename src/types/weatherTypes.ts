@@ -44,6 +44,11 @@ export interface ForecastDay {
   day: {
     avgtemp_c: number;
     avgtemp_f: number;
+    maxtemp_c: number;
+    maxtemp_f: number;
+    mintemp_c: number;
+    mintemp_f: number;
+    daily_chance_of_rain: number; // percent
     condition: { text: string; icon: string };
   };
   astro: { sunrise: string; sunset: string }; // 'hh:mm AM'

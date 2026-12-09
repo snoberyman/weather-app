@@ -8,7 +8,9 @@
 // `ink` is the hero type colour and `inkSoft` the supporting text. The palette
 // tests hold every pairing to WCAG: ink and inkSoft at 4.5:1 on the sky,
 // inkSoft at 4.5:1 and ink at 3:1 over solid cloud, and the same floors when
-// fog covers both the text and what is behind it.
+// fog covers both the text and what is behind it. src/lib/surface.test.ts
+// also holds ink and inkSoft to 4.5:1 on the interface surface made from
+// each sky.
 import { mix } from './color';
 import type { SceneKind } from './types';
 
@@ -44,7 +46,7 @@ const DAY: Record<SceneKind, Palette> = {
     skyTop: '#4fb3c8',
     skyBottom: '#8fd2dd',
     ink: '#0a1d24',
-    inkSoft: '#163a44',
+    inkSoft: '#11323c',
     mist: '#d8f0f3',
     cloud: '#f3fbfc',
   },
@@ -52,7 +54,7 @@ const DAY: Record<SceneKind, Palette> = {
     skyTop: '#9a99b4',
     skyBottom: '#b5b4c9',
     ink: '#16152a',
-    inkSoft: '#2a2944',
+    inkSoft: '#23223d',
     mist: '#e2e1eb',
     cloud: '#d4d3e2',
   },

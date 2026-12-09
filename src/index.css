@@ -1,26 +1,44 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary-charcoal: #364156;
-  --color-primary-blue: #212d40;
-  --color-primary-orange: #d66853;
-  --color-primary-sienna: #b56a5a;
-  --color-primary-black: #11151c;
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Archivo", sans-serif;
+}
+
+/* Page colours. The scene's sky layer writes --sky-top, --ink and --ink-soft
+   to the root as the weather changes; the fallbacks are the cloudy-day palette
+   the engine starts on. --surface is the solid field every control and the
+   details sit on: the sky with 8% ink mixed in, the same blend as
+   surfaceFor() in src/lib/surface.ts, whose tests hold ink and soft ink to
+   4.5:1 on it for every palette. --rule is for dividers, never for text. */
+:root {
+  --surface: color-mix(in srgb, var(--sky-top, #9a99b4) 92%, var(--ink, #16152a));
+  --rule: color-mix(in srgb, var(--ink, #16152a) 28%, var(--surface));
 }
 
 body {
   margin: 0;
-  place-items: center;
   min-width: 320px;
   min-height: 100vh;
-  font-family: "Nanum Gothic", serif;
-  color: white;
-  background-color: var(--color-primary-charcoal);
+  font-family: var(--font-sans);
+  color: var(--ink, #16152a);
+  background-color: var(--sky-top, #9a99b4);
 }
 
-.apexcharts-tooltip {
-  background: #f3f3f3;
-  color: #212d40;
+.surface {
+  background-color: var(--surface);
+  color: var(--ink, #16152a);
+}
+
+/* ApexCharts tooltips are HTML outside the SVG; give them the page surface
+   instead of the library's white box. */
+.apexcharts-tooltip.apexcharts-theme-light,
+.apexcharts-tooltip.apexcharts-theme-light .apexcharts-tooltip-title {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  box-shadow: none;
 }
 
 /* Hero display type. Every character is an inline-block `.glyph` so the scene

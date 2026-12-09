@@ -13,7 +13,7 @@ const UnitToggle = () => {
   const dispatch = useAppDispatch()
   const units = useAppSelector((s) => s.weather.units)
   return (
-    <div role="group" aria-label="Temperature units" className="flex rounded-md overflow-hidden border border-[var(--ink)]">
+    <div role="group" aria-label="Temperature units" className="flex shrink-0 rounded-md overflow-hidden border border-[var(--ink)]">
       {OPTIONS.map((o) => (
         <button
           key={o.units}

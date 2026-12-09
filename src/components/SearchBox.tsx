@@ -86,7 +86,7 @@ const SearchBox = () => {
   const loading = status === 'loading'
 
   return (
-    <div className="relative w-full max-w-sm">
+    <div className="relative w-full min-w-0 max-w-sm">
       <div className="relative">
         <input
           type="text"
@@ -107,7 +107,7 @@ const SearchBox = () => {
           }}
           onKeyDown={onKeyDown}
           onBlur={() => setOpen(false)}
-          className="w-full rounded-md border border-[var(--ink)] bg-[color-mix(in_srgb,var(--sky-top,#fff)_92%,var(--ink,#000))] px-3 py-2 pr-9 text-base text-[var(--ink)] placeholder:text-[var(--ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
+          className="w-full rounded-md border border-[var(--ink)] bg-[var(--surface)] px-3 py-2 pr-9 text-base text-[var(--ink)] placeholder:text-[var(--ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
         />
         {loading && (
           <span
@@ -121,7 +121,7 @@ const SearchBox = () => {
         role="listbox"
         aria-label="City suggestions"
         hidden={!open}
-        className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-md border border-[var(--ink)] bg-[var(--sky-top,#fff)] text-[var(--ink)]"
+        className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-md border border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)]"
       >
         {open &&
           suggestions.map((c, i) => (
@@ -143,7 +143,9 @@ const SearchBox = () => {
           ))}
       </ul>
       {status === 'error' && error && (
-        <div role="alert" className="mt-2 text-sm text-[var(--ink)]">
+        // The error sits on the same solid surface as the input: bare text over the
+        // scene could land on a cloud or in thick fog and lose its contrast.
+        <div role="alert" className="mt-2 rounded-md border border-[var(--ink)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)]">
           <p>{error.message}</p>
           {error.retryable && (
             <button
