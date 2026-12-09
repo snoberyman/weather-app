@@ -3,6 +3,15 @@
 // the mapper and the UI all depend on types, not on each other.
 
 export type SceneKind = 'clear' | 'partlyCloudy' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm';
+export const SCENE_KINDS: readonly SceneKind[] = [
+  'clear',
+  'partlyCloudy',
+  'cloudy',
+  'fog',
+  'rain',
+  'snow',
+  'storm',
+];
 export type Intensity = 'light' | 'moderate' | 'heavy';
 export type Precip = 'none' | 'rain' | 'snow' | 'mixed' | 'pellets';
 

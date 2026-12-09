@@ -7,7 +7,11 @@ import { selectSceneParams } from "../app/selectors";
 import { useAppSelector } from "../app/store";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 import { createSceneEngine, type Layer, type SceneEngine } from "../scene/engine";
+import { createCelestialLayer } from "../scene/layers/celestial";
+import { createCloudsLayer } from "../scene/layers/clouds";
+import { createFogLayer } from "../scene/layers/fog";
 import { createMaskDebugLayer } from "../scene/layers/maskDebug";
+import { createSkyLayer } from "../scene/layers/sky";
 
 // Development-only alignment overlay; production builds drop the check entirely.
 const debugMask = () =>
@@ -26,7 +30,15 @@ export default function WeatherScene({ letters }: { letters: HTMLElement[] }) {
   useEffect(() => {
     if (!backRef.current || !frontRef.current) return;
     const debug = debugMask();
-    const layers: Layer[] = debug ? [createMaskDebugLayer()] : [];
+    // Draw order: sky, then sun and stars, then clouds over them, all on the
+    // back canvas; fog draws on the front canvas, over the letters.
+    const layers: Layer[] = [
+      createSkyLayer(),
+      createCelestialLayer(),
+      createCloudsLayer(),
+      createFogLayer(),
+      ...(debug ? [createMaskDebugLayer()] : []),
+    ];
     const engine = createSceneEngine(backRef.current, frontRef.current, {
       reducedMotion: false,
       layers,

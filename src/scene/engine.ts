@@ -25,6 +25,9 @@ export interface Layer {
   update(dt: number, c: LayerContext): void;
   draw(back: CanvasRenderingContext2D, front: CanvasRenderingContext2D, c: LayerContext): void;
   clear?(): void;
+  // Resolves when assets the layer prepares asynchronously (noise textures)
+  // are ready, so a still frame drawn before then can be redrawn.
+  ready?: Promise<void>;
 }
 
 export interface SceneEngine {
@@ -312,6 +315,10 @@ export function createSceneEngine(
       listeners.clear();
     },
   };
+
+  // Without a loop (reduced motion) nothing would redraw once late assets
+  // arrive, so the still frame is repainted as each layer becomes ready.
+  for (const layer of layers) layer.ready?.then(() => !destroyed && changed());
 
   resize();
   if (reducedMotion) renderStill();

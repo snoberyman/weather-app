@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
 import { selectHero } from "./app/selectors";
-import { useAppSelector } from "./app/store";
+import { useAppDispatch, useAppSelector } from "./app/store";
+import { setPreview } from "./app/weatherSlice";
+import { SCENE_KINDS, type SceneKind } from "./scene/types";
 import HeroType from "./components/HeroType";
 import WeatherScene from "./components/WeatherScene";
 
@@ -29,7 +31,21 @@ function debugHero(hero: Hero | null): Hero | null {
   };
 }
 
+// Development aid for checking scenes without waiting for the weather:
+// `?scene=rain&night=1` previews that scene over whatever city is loaded.
+function useDevScenePreview() {
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const q = new URLSearchParams(window.location.search);
+    const kind = q.get("scene");
+    if (!kind || !SCENE_KINDS.includes(kind as SceneKind)) return;
+    dispatch(setPreview({ kind: kind as SceneKind, isDay: q.get("night") !== "1" }));
+  }, [dispatch]);
+}
+
 const App = () => {
+  useDevScenePreview();
   const hero = debugHero(useAppSelector(selectHero));
   const [letters, setLetters] = useState<HTMLElement[]>([]);
   const [fontLoaded, setFontLoaded] = useState(false); // state to check if font have loaded
@@ -55,20 +71,23 @@ const App = () => {
           onLetters={setLetters}
         />
       )}
-      <UnitSelector isCalled={isCalled} setUnitSystem={setUnitSystem} />
-      <Header fontLoaded={fontLoaded} />
-      <div className="flex flex-col items-center justify-center h-full ">
-        <MainInput
-          fontLoaded={fontLoaded}
-          isCalled={isCalled}
-          setIsCalled={setIsCalled}
-        />
-        <MainOutpt unitSystem={unitSystem} isCalled={isCalled} />
-        <WindGraph unitSystem={unitSystem} isCalled={isCalled} />
-        <RainGraph unitSystem={unitSystem} isCalled={isCalled} />
-        <DayForecast unitSystem={unitSystem} isCalled={isCalled} />
+      {/* The old interface, kept above the scene canvases until the redesign replaces it. */}
+      <div className="relative z-[3]">
+        <UnitSelector isCalled={isCalled} setUnitSystem={setUnitSystem} />
+        <Header fontLoaded={fontLoaded} />
+        <div className="flex flex-col items-center justify-center h-full ">
+          <MainInput
+            fontLoaded={fontLoaded}
+            isCalled={isCalled}
+            setIsCalled={setIsCalled}
+          />
+          <MainOutpt unitSystem={unitSystem} isCalled={isCalled} />
+          <WindGraph unitSystem={unitSystem} isCalled={isCalled} />
+          <RainGraph unitSystem={unitSystem} isCalled={isCalled} />
+          <DayForecast unitSystem={unitSystem} isCalled={isCalled} />
+        </div>
+        <Footer isCalled={isCalled} fontLoaded={fontLoaded} />
       </div>
-      <Footer isCalled={isCalled} fontLoaded={fontLoaded} />
     </>
   );
 };

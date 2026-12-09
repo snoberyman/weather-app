@@ -26,7 +26,10 @@ body {
 /* Hero display type. Every character is an inline-block `.glyph` so the scene
    can measure its box; `.glyph-inner` must be inline-block too, because CSS
    transforms (letter lean) do not apply to plain inline elements. */
+/* --ink and --ink-soft come from the scene's sky layer, so the type changes
+   colour with the weather behind it. */
 .hero-type {
+  color: var(--ink, #fff);
   font-family: "Bricolage Grotesque", "Archivo", sans-serif;
   font-weight: 800;
   font-optical-sizing: auto;
@@ -41,6 +44,7 @@ body {
 }
 
 .hero-line {
+  color: var(--ink-soft, #fff);
   font-family: "Archivo", sans-serif;
   font-size: 1.125rem;
   margin: 0.75rem 0 0;
