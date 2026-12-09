@@ -6,6 +6,7 @@ import { loadWeather, setPreview } from "./app/weatherSlice";
 import { SCENE_KINDS, type SceneKind } from "./scene/types";
 import HeroType from "./components/HeroType";
 import TopBar from "./components/TopBar";
+import PreviewMenu from "./components/PreviewMenu";
 import WeatherScene from "./components/WeatherScene";
 import type { SceneEngine } from "./scene/engine";
 import { useCityTransition } from "./hooks/useCityTransition";
@@ -100,6 +101,7 @@ const App = () => {
   return (
     <>
       <TopBar />
+      <PreviewMenu />
       <WeatherScene
         params={params}
         letters={heroEls.letters}
