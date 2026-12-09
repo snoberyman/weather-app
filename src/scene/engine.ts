@@ -49,6 +49,44 @@ export interface EngineOptions {
   reducedMotion: boolean;
   layers: Layer[];
   maskScale?: number; // CSS px per mask cell; 1 gives a pixel-exact debug view
+  // Development aid (`?debug=perf`): logs tier drops and, once a second, the
+  // frame rate and how long our own per-frame work took.
+  debugPerf?: boolean;
+}
+
+// Collects one second of frames for the `?debug=perf` log. Script time is
+// measured around the engine's frame only, so it shows what the scene costs
+// apart from the browser's own compositing and painting.
+export function createPerfLog(log: (msg: string) => void = console.log) {
+  let start: number | null = null;
+  let frames = 0;
+  let script: number[] = [];
+  const pct = (sorted: number[], p: number) =>
+    sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
+  return {
+    frame(now: number, scriptMs: number, tier: number) {
+      // Frames are counted as intervals, so the first one only starts the clock.
+      if (start === null) {
+        start = now;
+        return;
+      }
+      frames++;
+      script.push(scriptMs);
+      const elapsed = now - start;
+      if (elapsed < 1000) return;
+      const sorted = script.sort((a, b) => a - b);
+      log(
+        `[perf] fps=${((frames * 1000) / elapsed).toFixed(1)} ` +
+          `script p50=${pct(sorted, 0.5).toFixed(2)}ms p95=${pct(sorted, 0.95).toFixed(2)}ms tier=${tier}`,
+      );
+      start = now;
+      frames = 0;
+      script = [];
+    },
+    tierDrop(from: number, to: number) {
+      log(`[perf] tier drop ${from} -> ${to}`);
+    },
+  };
 }
 
 // Placeholder scene until real data arrives; levels stay at zero until then,
@@ -96,6 +134,7 @@ export function createSceneEngine(
   const layers = opts.layers;
   const maskScale = opts.maskScale ?? 2;
   const quality = new QualityMonitor();
+  const perf = opts.debugPerf ? createPerfLog() : null;
   const listeners = new Set<(f: FrameState) => void>();
 
   let reducedMotion = opts.reducedMotion;
@@ -229,8 +268,16 @@ export function createSceneEngine(
     if (destroyed || reducedMotion || document.hidden) return;
     const frameMs = lastNow === null ? 16.7 : now - lastNow;
     lastNow = now;
+    const tierBefore = quality.tier;
     quality.sample(frameMs, now);
-    frame(Math.min(frameMs / 1000, MAX_DT));
+    if (perf) {
+      if (quality.tier !== tierBefore) perf.tierDrop(tierBefore, quality.tier);
+      const t0 = performance.now();
+      frame(Math.min(frameMs / 1000, MAX_DT));
+      perf.frame(now, performance.now() - t0, quality.tier);
+    } else {
+      frame(Math.min(frameMs / 1000, MAX_DT));
+    }
     rafId = requestAnimationFrame(tick);
   }
 

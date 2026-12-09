@@ -23,9 +23,9 @@ import { FLASH_OVERLAY_OPACITY } from "../scene/letterEffects";
 import type { Intensity, Precip, SceneParams } from "../scene/types";
 
 // Development-only alignment overlay; production builds drop the check entirely.
-const debugMask = () =>
-  import.meta.env.DEV &&
-  new URLSearchParams(window.location.search).get("debug") === "mask";
+const debugFlag = (name: string) =>
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get("debug") === name;
+const debugMask = () => debugFlag("mask");
 
 // Development aid for scenes a preview cannot reach on its own:
 // `?scene=rain&intensity=heavy&wind=30` (also `precip=pellets|mixed`).
@@ -84,6 +84,7 @@ export default function WeatherScene({ params, letters, textBoxes, onEngine }: W
       layers,
       // A one-pixel grid makes the overlay a precise alignment check.
       maskScale: debug ? 1 : 2,
+      debugPerf: debugFlag("perf"),
     });
     engineRef.current = engine;
     onEngine?.(engine);

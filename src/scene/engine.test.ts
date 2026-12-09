@@ -130,3 +130,16 @@ describe('clearWeather', () => {
     expect(done).toHaveBeenCalled()
   })
 })
+
+describe('createPerfLog', () => {
+  it('reports frame rate, script time percentiles and tier once a second', async () => {
+    const { createPerfLog } = await import('./engine')
+    const lines: string[] = []
+    const log = createPerfLog((m) => lines.push(m))
+    for (let i = 0; i <= 60; i++) log.frame(i * (1000 / 60), i < 57 ? 2 : 10, 2)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/fps=60\.0 script p50=2\.00ms p95=10\.00ms tier=2/)
+    log.tierDrop(2, 1)
+    expect(lines[1]).toBe('[perf] tier drop 2 -> 1')
+  })
+})
