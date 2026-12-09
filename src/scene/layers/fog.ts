@@ -17,7 +17,7 @@ import {
   driftDirection,
   driftSpeed,
   posterise,
-  rasteriseNoise,
+  createTileSet,
   type NoiseSpec,
 } from '../noise';
 import type { Layer } from '../engine';
@@ -141,6 +141,8 @@ const spec = (seed: number, freqX: number): NoiseSpec => ({
   shape: fogShape,
 });
 
+const FOG_APPEAR_SECONDS = 1.5;
+
 const LAYERS = [
   { depth: 0.3, spec: spec(5, 0.0012) },
   { depth: 0.55, spec: spec(13, 0.0019) },
@@ -148,11 +150,15 @@ const LAYERS = [
 
 export function createFogLayer(): Layer {
   const fade = createPaletteFade();
-  const tiles: (CanvasImageSource | null)[] = LAYERS.map(() => null);
+  const tileSet = createTileSet(LAYERS.map((l) => l.spec));
+  const tiles = tileSet.tiles;
   const tints = LAYERS.map(() => createTintedPattern());
   const offsets = [0, 700];
   let colour = '';
-  let disposed = false;
+  // Fades the fog in once its tiles exist. They are built only when fog is
+  // first needed, by which time the scene's fog level may already be well
+  // up; drawing at that level straight away would pop the fog in.
+  let appear = 0;
   let fogCanvas: HTMLCanvasElement | null = null;
   // The stencil follows the mask: rebuilt only when the mask is, and placed
   // relative to it each frame so it scrolls with the text for free.
@@ -180,26 +186,19 @@ export function createFogLayer(): Layer {
     return stencil;
   }
 
-  const ready = Promise.all(
-    LAYERS.map((l, i) =>
-      rasteriseNoise(l.spec).then((tile) => {
-        if (!disposed) tiles[i] = tile;
-        else if (tile instanceof ImageBitmap) tile.close();
-      }),
-    ),
-  ).then(() => {});
-
   return {
-    ready,
+    ready: tileSet.ready,
     update(dt, c) {
       colour = fade.update(dt, c.params.kind, c.params.isDay, c.reducedMotion).mist;
+      if (c.levels.fog > 0) tileSet.load();
+      if (tileSet.loaded) appear = c.reducedMotion ? 1 : Math.min(1, appear + dt / FOG_APPEAR_SECONDS);
       if (c.reducedMotion) return;
       const v = driftSpeed(c.params.windKph) * driftDirection(c.params.windDegree);
       LAYERS.forEach((l, i) => (offsets[i] = (offsets[i] + v * l.depth * dt) % l.spec.width));
     },
     draw(_back, front, c) {
-      const amount = Math.min(1, c.levels.fog);
-      if (amount <= 0.001 || !tiles.every(Boolean)) return;
+      const amount = Math.min(1, c.levels.fog) * appear;
+      if (amount <= 0.001 || !tileSet.loaded) return;
 
       fogCanvas ??= document.createElement('canvas');
       if (fogCanvas.width !== front.canvas.width || fogCanvas.height !== front.canvas.height) {
@@ -235,10 +234,9 @@ export function createFogLayer(): Layer {
       front.restore();
     },
     clear() {
-      disposed = true;
+      tileSet.dispose();
       stencil = null;
       stencilFor = null;
-      for (const t of tiles) if (t instanceof ImageBitmap) t.close();
     },
   };
 }

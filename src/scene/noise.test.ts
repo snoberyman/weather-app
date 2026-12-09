@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { blurWrapX, driftDirection, driftSpeed, posterise } from './noise'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { blurWrapX, createTileSet, driftDirection, driftSpeed, posterise } from './noise'
 
 describe('posterise', () => {
   const steps: [number, number][] = [
@@ -51,5 +51,61 @@ describe('blurWrapX', () => {
   it('keeps a flat field flat', () => {
     const out = blurWrapX(new Float32Array(12).fill(0.5), 4, 3, 2)
     expect(Array.from(out).every((v) => Math.abs(v - 0.5) < 1e-6)).toBe(true)
+  })
+})
+
+describe('createTileSet', () => {
+  const spec = { width: 4, height: 4, freqX: 0.01, freqY: 0.01, octaves: 1, seed: 1, shape: () => 1 }
+  let idle: (() => void)[] = []
+  let decodes = 0
+  const flushIdle = async () => {
+    for (let i = 0; i < 10; i++) {
+      const due = idle
+      idle = []
+      due.forEach((cb) => cb())
+      await new Promise((r) => setTimeout(r, 0))
+    }
+  }
+
+  beforeEach(() => {
+    idle = []
+    decodes = 0
+    vi.stubGlobal('requestIdleCallback', (cb: () => void) => idle.push(cb))
+    // decode() fails, so each build ends early with no tile; what matters
+    // here is when and whether a build starts.
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = ''
+        decode() {
+          decodes++
+          return Promise.reject(new Error('no decoder in tests'))
+        }
+      },
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('does no work until load() is called', async () => {
+    createTileSet([spec, spec])
+    await flushIdle()
+    expect(decodes).toBe(0)
+  })
+
+  it('builds tiles in idle time, not during load()', async () => {
+    const set = createTileSet([spec, spec])
+    set.load()
+    set.load()
+    expect(decodes).toBe(0)
+    await flushIdle()
+    expect(decodes).toBe(2)
+  })
+
+  it('builds nothing once disposed', async () => {
+    const set = createTileSet([spec, spec])
+    set.load()
+    set.dispose()
+    await flushIdle()
+    expect(decodes).toBe(0)
   })
 })

@@ -3,8 +3,8 @@
 // `stitchTiles='stitch'` makes the tile wrap seamlessly left to right, so a
 // layer can drift forever by redrawing one tile side by side.
 //
-// Each texture is rasterised exactly once: the SVG is decoded, its noise is read
-// back and reshaped per pixel (posterised into a few flat opacity steps, so
+// Each texture is rasterised exactly once, in idle time: the SVG is decoded, its
+// noise is read back and reshaped per pixel (posterised into a few flat opacity steps, so
 // clouds and fog read as printed shapes rather than photographic vapour), and
 // the result is kept as an ImageBitmap. Per frame the layers only blit it.
 
@@ -68,7 +68,32 @@ export function blurWrapX(src: Float32Array, w: number, h: number, r: number): F
 
 const BLUR_RADIUS = 4;
 
-export async function rasteriseNoise(spec: NoiseSpec): Promise<CanvasImageSource | null> {
+// Resolves in the browser's next idle period, or after `timeout` ms at the
+// latest so a busy page (an animating storm) still makes progress.
+export function whenIdle(timeout = 100): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout });
+    else setTimeout(resolve, 0);
+  });
+}
+
+// Rows shaped per slice. A 1600 px row is ~1600 shape calls; 48 rows keep a
+// slice to a few ms on a laptop and under ~25 ms with a 4x CPU slowdown.
+const ROWS_PER_SLICE = 48;
+
+// Building a tile is ~0.7 M pixels of blur and shaping: 30-40 ms on a laptop,
+// 150 ms or more on a slow phone, and five tiles back to back blocked the main
+// thread for most of a second at startup. The work is therefore cut into
+// slices with a yield between them (`pause`, idle time by default), so no
+// slice is a long task and input stays responsive while tiles build.
+// `cancelled` lets a layer that was torn down mid-build stop early.
+export async function rasteriseNoise(
+  spec: NoiseSpec,
+  {
+    pause = () => whenIdle(),
+    cancelled = () => false,
+  }: { pause?: () => Promise<void>; cancelled?: () => boolean } = {},
+): Promise<CanvasImageSource | null> {
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(turbulenceSvg(spec));
   try {
@@ -76,6 +101,7 @@ export async function rasteriseNoise(spec: NoiseSpec): Promise<CanvasImageSource
   } catch {
     return null;
   }
+  if (cancelled()) return null;
 
   const canvas = document.createElement('canvas');
   canvas.width = spec.width;
@@ -88,19 +114,70 @@ export async function rasteriseNoise(spec: NoiseSpec): Promise<CanvasImageSource
   const px = data.data;
   const raw = new Float32Array(spec.width * spec.height);
   for (let j = 0; j < raw.length; j++) raw[j] = px[j * 4] / 255;
+  await pause();
+  if (cancelled()) return null;
   const noise = blurWrapX(raw, spec.width, spec.height, BLUR_RADIUS);
-  for (let y = 0; y < spec.height; y++) {
-    const fy = y / (spec.height - 1);
-    for (let x = 0; x < spec.width; x++) {
-      const j = y * spec.width + x;
-      const i = j * 4;
-      const a = spec.shape(noise[j], fy);
-      px[i] = px[i + 1] = px[i + 2] = 255;
-      px[i + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255);
+  for (let y0 = 0; y0 < spec.height; y0 += ROWS_PER_SLICE) {
+    await pause();
+    if (cancelled()) return null;
+    for (let y = y0; y < Math.min(spec.height, y0 + ROWS_PER_SLICE); y++) {
+      const fy = y / (spec.height - 1);
+      for (let x = 0; x < spec.width; x++) {
+        const j = y * spec.width + x;
+        const i = j * 4;
+        const a = spec.shape(noise[j], fy);
+        px[i] = px[i + 1] = px[i + 2] = 255;
+        px[i + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255);
+      }
     }
   }
   ctx.putImageData(data, 0, 0);
   return typeof createImageBitmap === 'function' ? createImageBitmap(canvas) : canvas;
+}
+
+// Frees a tile's GPU memory now rather than at garbage collection.
+const closeTile = (t: CanvasImageSource | null) => {
+  if (typeof ImageBitmap !== 'undefined' && t instanceof ImageBitmap) t.close();
+};
+
+// The tiles of one layer, built one after another in idle time on the first
+// call to `load()`. Clouds load at once; fog loads only when a scene first
+// needs it, since most visits never show fog. `ready` resolves when every
+// tile exists, so a still frame drawn before then can be redrawn.
+export function createTileSet(specs: NoiseSpec[]) {
+  const tiles: (CanvasImageSource | null)[] = specs.map(() => null);
+  let disposed = false;
+  let started = false;
+  let markReady: () => void = () => {};
+  const ready = new Promise<void>((resolve) => (markReady = resolve));
+  const cancelled = () => disposed;
+
+  return {
+    tiles,
+    ready,
+    get loaded() {
+      return tiles.every(Boolean);
+    },
+    load() {
+      if (started) return;
+      started = true;
+      void (async () => {
+        // Waits for idle time before the first tile too, so building never
+        // competes with the first paint or the first weather request.
+        await whenIdle();
+        for (let i = 0; i < specs.length && !disposed; i++) {
+          const tile = await rasteriseNoise(specs[i], { cancelled });
+          if (!disposed) tiles[i] = tile;
+          else closeTile(tile);
+        }
+        if (!disposed) markReady();
+      })();
+    },
+    dispose() {
+      disposed = true;
+      tiles.forEach(closeTile);
+    },
+  };
 }
 
 // Maps a value onto a few flat opacity steps. The short ramp at each step edge

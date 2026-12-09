@@ -9,7 +9,7 @@ import {
   driftDirection,
   driftSpeed,
   posterise,
-  rasteriseNoise,
+  createTileSet,
   type NoiseSpec,
 } from '../noise';
 import type { Layer } from '../engine';
@@ -48,24 +48,18 @@ const DECKS: Deck[] = [
 
 export function createCloudsLayer(): Layer {
   const fade = createPaletteFade();
-  const tiles: (CanvasImageSource | null)[] = DECKS.map(() => null);
+  const tileSet = createTileSet(DECKS.map((d) => d.spec));
+  const tiles = tileSet.tiles;
   const tints = DECKS.map(() => createTintedPattern());
   const offsets = DECKS.map((_, i) => i * 400); // decks start out of step
   let colour = '';
-  let disposed = false;
 
-  // Rasterised once, in the background; a deck simply isn't drawn until ready.
-  const ready = Promise.all(
-    DECKS.map((d, i) =>
-      rasteriseNoise(d.spec).then((tile) => {
-        if (!disposed) tiles[i] = tile;
-        else if (tile instanceof ImageBitmap) tile.close();
-      }),
-    ),
-  ).then(() => {});
+  // Rasterised once, in idle time; a deck simply isn't drawn until ready. Most
+  // scenes show cloud, so the build starts now rather than on first need.
+  tileSet.load();
 
   return {
-    ready,
+    ready: tileSet.ready,
     update(dt, c) {
       colour = fade.update(dt, c.params.kind, c.params.isDay, c.reducedMotion).cloud;
       if (c.reducedMotion) return;
@@ -92,8 +86,7 @@ export function createCloudsLayer(): Layer {
       back.globalAlpha = 1;
     },
     clear() {
-      disposed = true;
-      for (const t of tiles) if (t instanceof ImageBitmap) t.close();
+      tileSet.dispose();
     },
   };
 }
