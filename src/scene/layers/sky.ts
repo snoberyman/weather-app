@@ -15,6 +15,7 @@ export function createSkyLayer(): Layer {
   let palette = fade.update(0, 'cloudy', true, true);
   let ink = '';
   let inkSoft = '';
+  let skyTop = '';
 
   // Only touch the DOM when the colour actually changes: setting a custom
   // property on the root restyles the page, which is wasted work at 60 fps.
@@ -22,6 +23,9 @@ export function createSkyLayer(): Layer {
     const root = document.documentElement.style;
     if (palette.ink !== ink) root.setProperty('--ink', (ink = palette.ink));
     if (palette.inkSoft !== inkSoft) root.setProperty('--ink-soft', (inkSoft = palette.inkSoft));
+    // The top bar's field is tinted from the sky so its text keeps the contrast
+    // the palette was tested for, whatever the scene behind it looks like.
+    if (palette.skyTop !== skyTop) root.setProperty('--sky-top', (skyTop = palette.skyTop));
   }
 
   return {
@@ -43,6 +47,7 @@ export function createSkyLayer(): Layer {
       const root = document.documentElement.style;
       root.removeProperty('--ink');
       root.removeProperty('--ink-soft');
+    root.removeProperty('--sky-top');
     },
   };
 }

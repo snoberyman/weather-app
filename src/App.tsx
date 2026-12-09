@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { selectHero } from "./app/selectors";
 import { useAppDispatch, useAppSelector } from "./app/store";
-import { setPreview } from "./app/weatherSlice";
+import { loadWeather, setPreview } from "./app/weatherSlice";
 import { SCENE_KINDS, type SceneKind } from "./scene/types";
 import HeroType from "./components/HeroType";
+import TopBar from "./components/TopBar";
 import WeatherScene from "./components/WeatherScene";
 import type { SceneEngine } from "./scene/engine";
 
@@ -45,8 +46,17 @@ function useDevScenePreview() {
   }, [dispatch]);
 }
 
+// First visit: no query, so the function picks a city from the visitor's IP.
+function useFirstLoad() {
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    dispatch(loadWeather());
+  }, [dispatch]);
+}
+
 const App = () => {
   useDevScenePreview();
+  useFirstLoad();
   const hero = debugHero(useAppSelector(selectHero));
   const [heroEls, setHeroEls] = useState<{ letters: HTMLElement[]; textBoxes: HTMLElement[] }>({
     letters: [],
@@ -72,6 +82,7 @@ const App = () => {
 
   return (
     <>
+      <TopBar />
       <WeatherScene
         letters={heroEls.letters}
         textBoxes={heroEls.textBoxes}
