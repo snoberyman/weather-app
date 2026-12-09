@@ -9,7 +9,8 @@
 // the real outline of each glyph. Left alone they would eventually bury the
 // type, so once MELT_THRESHOLD flakes have settled the pile fades out over
 // MELT_SECONDS and the mask is reset to the letters alone, and the cycle starts
-// again. Snow stopping (or a city change clearing the weather) melts it too.
+// again. Snow stopping (or a city change clearing the weather) melts it too,
+// and the pile also fades with the snow level, so a fast clear takes it along.
 //
 // The pile bitmap and the mask are both anchored to the hero's grid, not the
 // viewport, so a pile stays on its letters while the page scrolls.
@@ -101,6 +102,15 @@ export interface SnowLayer extends Layer {
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+// How opaque the settled pile is drawn. It fades with the snow level the same
+// way the falling flakes do, so when a city change clears the weather in half
+// a second the pile melts off the letters with the snow instead of hanging on
+// for the two-second melt and vanishing when the letters change. During a
+// melt (`meltProgress` 0..1) whichever fade is further along wins.
+export function pileAlpha(snowLevel: number, meltProgress: number): number {
+  return Math.min(clamp01(snowLevel * 2), clamp01(1 - meltProgress));
+}
 
 export function createSnowLayer(): SnowLayer {
   const fade = createPaletteFade();
@@ -287,7 +297,7 @@ export function createSnowLayer(): SnowLayer {
       if (!mask) return;
       if (pending.length) paintPending(front, mask);
       if (pile && pileHasSnow) {
-        front.globalAlpha = melting ? clamp01(1 - meltElapsed / MELT_SECONDS) : 1;
+        front.globalAlpha = pileAlpha(c.levels.snow, melting ? meltElapsed / MELT_SECONDS : 0);
         front.drawImage(pile, mask.left, mask.top, mask.width, mask.height);
         front.globalAlpha = 1;
       }

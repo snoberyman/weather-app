@@ -55,6 +55,62 @@ body {
   display: inline-block;
 }
 
+/* City change. The outgoing name is an aria-hidden ghost laid over the new
+   one; its letters drop and fade while the new letters rise into place, each
+   starting on its own stagger delay (set inline by HeroType). Only the
+   `translate` and `opacity` properties animate: `transform` carries the
+   letter lean and keeps working during the rise, and the `.glyph` boxes the
+   text mask measures never move. `both` fill holds each new letter hidden
+   until its turn and each old one gone after it. Durations come from
+   src/lib/sequencer.ts through --letter-ms and --fade-ms. */
+.hero-ghost {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.ghost-glyph {
+  display: inline-block;
+}
+
+.glyph-in {
+  animation: glyph-rise var(--letter-ms, 250ms) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.glyph-out {
+  animation: glyph-drop var(--letter-ms, 250ms) cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+
+/* Reduced motion: no movement, one short cross-fade of the whole name. */
+.glyph-fade-in {
+  animation: glyph-fade var(--fade-ms, 200ms) linear both;
+}
+
+.glyph-fade-out {
+  animation: glyph-fade var(--fade-ms, 200ms) linear reverse both;
+}
+
+@keyframes glyph-rise {
+  from {
+    translate: 0 0.35em;
+    opacity: 0;
+  }
+}
+
+@keyframes glyph-drop {
+  to {
+    translate: 0 0.3em;
+    opacity: 0;
+  }
+}
+
+@keyframes glyph-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Letter effects. HeroType writes these custom properties every frame from the
    scene engine; the defaults below are a calm, effect-free hero. Amounts
    (--sun, --moon, --cloud, --flash) run 0..1; colours and peak strengths

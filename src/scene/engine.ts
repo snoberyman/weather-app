@@ -142,13 +142,19 @@ export function createSceneEngine(
     }
   }
 
+  // Ends a clear in progress and resolves its promise. Levels stay where they
+  // are: a clear cut short by new weather or another clear hands over from
+  // what is on screen, so the next scene eases in without a visible jump.
+  // Only callers that know no frame will draw the rest (hidden tab, still
+  // frame) jump to zero themselves.
   function finishClearing() {
     if (!clearing) return;
-    levels = ZERO_LEVELS;
     const { resolve } = clearing;
     clearing = null;
     resolve();
   }
+
+  const isClear = (l: Levels) => Object.values(l).every((v) => v === 0);
 
   // One step of the scene: advance levels, rebuild the mask if needed, then let
   // every layer update and draw. Called by the loop, or once per change when
@@ -160,7 +166,10 @@ export function createSceneEngine(
       clearing.elapsed += dt * 1000;
       const t = Math.min(1, clearing.elapsed / clearing.duration);
       levels = lerpLevels(clearing.from, ZERO_LEVELS, t);
-      if (t >= 1) finishClearing();
+      if (t >= 1) {
+        levels = ZERO_LEVELS;
+        finishClearing();
+      }
     } else {
       levels = easeLevels(levels, target, dt);
     }
@@ -257,7 +266,17 @@ export function createSceneEngine(
   // page; the next frame picks up the new offset. Reduced motion has no loop,
   // so it redraws its still frame here.
   const onScroll = () => changed();
-  const onVisibility = () => (document.hidden ? stop() : start());
+  // A hidden tab gets no frames, so a clear would never finish and the city
+  // change waiting on it would stall until the visitor came back. Nobody is
+  // watching, so the clear completes at once.
+  const onVisibility = () => {
+    if (!document.hidden) return start();
+    stop();
+    if (clearing) {
+      levels = ZERO_LEVELS;
+      finishClearing();
+    }
+  };
   const onFontsLoaded = () => engine.refreshMask();
 
   // ResizeObserver reports size, not position, so besides the letters (which
@@ -307,7 +326,9 @@ export function createSceneEngine(
     clearWeather(ms = 500) {
       finishClearing();
       target = ZERO_LEVELS;
-      if (reducedMotion || rafId === null) {
+      if (isClear(levels)) return Promise.resolve();
+      // No loop to animate it (reduced motion, hidden tab): jump to clear.
+      if (reducedMotion || rafId === null || document.hidden) {
         levels = ZERO_LEVELS;
         changed();
         return Promise.resolve();

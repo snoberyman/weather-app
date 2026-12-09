@@ -10,8 +10,24 @@
 // component turns each one into CSS custom properties written straight onto
 // the DOM through refs. Going through React state instead would re-render the
 // hero every frame for values only the stylesheet reads.
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
+//
+// When the city changes, the old name stays on screen as an aria-hidden ghost
+// whose letters drop away one by one while the new letters rise into place,
+// and the temperature counts to its new value. useCityTransition decides when
+// the new city arrives here; this component plays the letters.
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { useCountUp } from "../hooks/useCountUp";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { formatTemp } from "../lib/format";
+import { COUNT_MS, CROSSFADE_MS, LETTER_MS, SWAP_MS, letterStagger } from "../lib/sequencer";
 import {
   EDGE_LIGHT_ALPHA,
   EDGE_LIGHT_COLOR,
@@ -55,20 +71,77 @@ function subscribeResize(cb: () => void) {
 // can oscillate forever. The gutters leave room for a desktop scrollbar.
 const viewportWidth = () => window.innerWidth;
 
-function Glyphs({ text }: { text: string }) {
+// How a run of letters animates: `anim` is the class carrying the keyframes
+// (none when the letters just stand), `delays` the stagger per letter and
+// `from` where this run starts in it, since a name is split into words.
+interface Motion {
+  anim: string | null;
+  delays: number[];
+  from: number;
+}
+const STILL: Motion = { anim: null, delays: [], from: 0 };
+
+const delayStyle = (m: Motion, i: number): CSSProperties | undefined =>
+  m.anim ? { animationDelay: `${m.delays[m.from + i] ?? 0}ms` } : undefined;
+
+function Glyphs({ text, motion = STILL }: { text: string; motion?: Motion }) {
   return chars(text).map((ch, i) => (
     <span key={i} className="glyph" aria-hidden="true">
       {/* data-ch feeds the cloud-shadow overlay drawn over the letter in CSS. */}
-      <span className="glyph-inner" data-ch={ch}>
+      <span
+        className={motion.anim ? `glyph-inner ${motion.anim}` : "glyph-inner"}
+        data-ch={ch}
+        style={delayStyle(motion, i)}
+      >
         {ch}
       </span>
     </span>
   ));
 }
 
+// The outgoing name's letters. Deliberately not `.glyph`: they are leaving,
+// so the scene must not measure them or collide with them.
+function GhostGlyphs({ text, motion }: { text: string; motion: Motion }) {
+  return chars(text).map((ch, i) => (
+    <span key={i} className={`ghost-glyph ${motion.anim ?? ""}`} style={delayStyle(motion, i)}>
+      {ch}
+    </span>
+  ));
+}
+
+// Words stay whole; a long multi-word name wraps at its spaces. Letter indexes
+// run on across words so the stagger travels along the whole name.
+function CityWords({
+  city,
+  motion,
+  render,
+}: {
+  city: string;
+  motion: Motion;
+  render: (word: string, motion: Motion) => ReactNode;
+}) {
+  let from = 0;
+  return city.split(" ").map((word, i) => {
+    const wordMotion = { ...motion, from };
+    from += chars(word).length;
+    return (
+      <span key={i}>
+        {i > 0 && " "}
+        <span className="whitespace-nowrap">{render(word, wordMotion)}</span>
+      </span>
+    );
+  });
+}
+
 interface HeroTypeProps {
   city: string;
-  temp: string;
+  // The accessible name. It can run ahead of `city`: it switches the moment a
+  // city change starts, while the visible letters are still on their way.
+  label?: string;
+  temp: string; // formatted target, what screen readers get
+  // The temperature as a number, when known, so the visible digits can count
+  // to it; without it the hero shows `temp` as it is.
+  tempValue?: number | null;
   line: string;
   // Glyph boxes for the text mask, plus other hero text (the supporting line)
   // that effects drawn over the type must keep readable.
@@ -86,6 +159,8 @@ const EFFECT_CONSTANTS = {
   "--moon-color": MOONLIGHT_COLOR,
   "--moon-alpha": MOONLIGHT_ALPHA,
   "--sun-shadow-alpha": SUN_SHADOW_ALPHA,
+  "--letter-ms": `${LETTER_MS}ms`,
+  "--fade-ms": `${CROSSFADE_MS}ms`,
 } as CSSProperties;
 
 // Three decimals is finer than anything visible, and lets an unchanged value
@@ -111,26 +186,82 @@ function frameVars(f: FrameState): [string, string][] {
   ];
 }
 
-export default function HeroType({ city, temp, line, onLetters, onFrame }: HeroTypeProps) {
+export default function HeroType({
+  city,
+  label,
+  temp,
+  tempValue = null,
+  line,
+  onLetters,
+  onFrame,
+}: HeroTypeProps) {
   const root = useRef<HTMLElement>(null);
   const inners = useRef<HTMLElement[]>([]);
   const reducedMotion = useReducedMotion();
   const still = useRef(reducedMotion);
   const vw = useSyncExternalStore(subscribeResize, viewportWidth);
-  const citySize = fitHeroFontSize(chars(city).length, vw);
-  const tempSize = fitHeroFontSize(Math.max(chars(temp).length, 4), vw);
 
-  // After layout, hand the scene the letter boxes so it can rebuild its mask,
-  // and keep the inner elements the frame loop tilts, found once here rather
-  // than queried every frame.
+  // The outgoing city, kept while its letters leave. Derived during render
+  // (React's "adjust state when a prop changes" pattern) so the first frame
+  // of the new city already has the ghost; an effect would flash one frame
+  // of the new name with nothing leaving.
+  const [prevCity, setPrevCity] = useState(city);
+  const [ghost, setGhost] = useState<string | null>(null);
+  if (city !== prevCity) {
+    setPrevCity(city);
+    setGhost(prevCity);
+  }
+  const swapMs = reducedMotion ? CROSSFADE_MS : SWAP_MS;
+  useEffect(() => {
+    if (ghost === null) return;
+    const timer = setTimeout(() => setGhost(null), swapMs);
+    return () => clearTimeout(timer);
+  }, [ghost, swapMs]);
+
+  const counted = useCountUp(tempValue ?? 0, COUNT_MS, reducedMotion || tempValue === null);
+  const shownTemp = tempValue === null ? temp : formatTemp(counted);
+  const counting = tempValue !== null && counted !== tempValue;
+
+  const citySize = fitHeroFontSize(chars(city).length, vw);
+  const tempSize = fitHeroFontSize(Math.max(chars(shownTemp).length, 4), vw);
+  const ghostSize = ghost === null ? 0 : fitHeroFontSize(chars(ghost).length, vw);
+
+  const letterCount = (name: string) => chars(name).filter((ch) => ch !== " ").length;
+  const incoming: Motion =
+    ghost === null
+      ? STILL
+      : {
+          anim: reducedMotion ? "glyph-fade-in" : "glyph-in",
+          delays: reducedMotion ? [] : letterStagger(letterCount(city)),
+          from: 0,
+        };
+  const outgoing: Motion = {
+    anim: reducedMotion ? "glyph-fade-out" : "glyph-out",
+    delays: reducedMotion || ghost === null ? [] : letterStagger(letterCount(ghost)),
+    from: 0,
+  };
+
+  // After layout, keep the inner elements the frame loop tilts (found once
+  // here rather than queried every frame) and hand the scene the letter boxes
+  // so it can rebuild its mask. Mid-swap the scene gets no letters: the old
+  // ones are leaving and the new ones are not settled, and the weather is
+  // cleared then anyway. The new mask is measured once the letters have
+  // landed, so collisions line up with them. While the temperature counts,
+  // the mask waits for the final number instead of rebuilding (and dropping
+  // any settled snow) on every step.
   useLayoutEffect(() => {
     if (!root.current) return;
+    inners.current = Array.from(root.current.querySelectorAll<HTMLElement>(".glyph-inner"));
+    if (ghost !== null) {
+      onLetters([], []);
+      return;
+    }
+    if (counting) return;
     onLetters(
       Array.from(root.current.querySelectorAll<HTMLElement>(".glyph")),
       Array.from(root.current.querySelectorAll<HTMLElement>(".hero-line")),
     );
-    inners.current = Array.from(root.current.querySelectorAll<HTMLElement>(".glyph-inner"));
-  }, [city, temp, line, citySize, tempSize, onLetters]);
+  }, [city, shownTemp, line, citySize, tempSize, onLetters, ghost, counting]);
 
   // The cloud-shadow bands are one gradient a viewport wide, but each letter
   // paints its own copy of it from its own left edge. Telling each letter how
@@ -151,7 +282,7 @@ export default function HeroType({ city, temp, line, onLetters, onFrame }: HeroT
     return () => {
       live = false;
     };
-  }, [city, temp, line, citySize, tempSize, vw]);
+  }, [city, shownTemp, line, citySize, tempSize, vw]);
 
   // Reduced motion stands every letter upright at once, even if the engine
   // has no further frame to send.
@@ -188,27 +319,40 @@ export default function HeroType({ city, temp, line, onLetters, onFrame }: HeroT
   // Once the hero is gone the scene must stop colliding with its old letters.
   useLayoutEffect(() => () => onLetters([], []), [onLetters]);
 
-  // Words stay whole; a long multi-word name wraps at its spaces.
-  const words = city.split(" ");
+  const gutter = heroGutter(vw);
   return (
     <section
       ref={root}
       className="hero-type relative z-[1]"
-      style={{ ...EFFECT_CONSTANTS, paddingInline: heroGutter(vw) }}
+      style={{ ...EFFECT_CONSTANTS, paddingInline: gutter }}
     >
-      <h1 aria-label={city} className="hero-city" style={{ fontSize: citySize }}>
-        {words.map((word, i) => (
-          <span key={i}>
-            {i > 0 && " "}
-            <span className="whitespace-nowrap">
-              <Glyphs text={word} />
-            </span>
-          </span>
-        ))}
+      {ghost !== null && (
+        <div
+          key={ghost}
+          className="hero-ghost"
+          aria-hidden="true"
+          style={{ fontSize: ghostSize, insetInline: gutter }}
+        >
+          <CityWords
+            city={ghost}
+            motion={outgoing}
+            render={(word, m) => <GhostGlyphs text={word} motion={m} />}
+          />
+        </div>
+      )}
+      {/* Keyed by city so the new name's letters are new elements: their
+          entrance animation starts fresh, and the scene never mistakes the
+          old letters' boxes for the new ones. */}
+      <h1 key={city} aria-label={label ?? city} className="hero-city" style={{ fontSize: citySize }}>
+        <CityWords
+          city={city}
+          motion={incoming}
+          render={(word, m) => <Glyphs text={word} motion={m} />}
+        />
       </h1>
       <p className="hero-temp" style={{ fontSize: tempSize }}>
         <span className="sr-only">{temp}</span>
-        <Glyphs text={temp} />
+        <Glyphs text={shownTemp} />
       </p>
       {line && <p className="hero-line">{line}</p>}
     </section>

@@ -70,6 +70,7 @@ describe('selectHero', () => {
     expect(selectHero(state())).toEqual({
       city: 'Vancouver',
       temp: '9°',
+      tempValue: 9,
       line: 'Light rain, feels like 7°. Wind 12 km/h from the SW',
     });
   });
@@ -78,6 +79,10 @@ describe('selectHero', () => {
     expect(selectHero(state({ units: 'imperial' }))?.line).toBe(
       'Light rain, feels like 45°. Wind 8 mph from the SW',
     );
+  });
+
+  it('gives the rounded number in the chosen unit, for counting', () => {
+    expect(selectHero(state({ units: 'imperial' }))?.tempValue).toBe(48);
   });
 
   it('is null with no data', () => {

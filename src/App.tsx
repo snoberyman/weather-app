@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { selectHero } from "./app/selectors";
+import { selectHero, selectSceneParams } from "./app/selectors";
 import { useAppDispatch, useAppSelector } from "./app/store";
 import { loadWeather, setPreview } from "./app/weatherSlice";
 import { SCENE_KINDS, type SceneKind } from "./scene/types";
@@ -8,6 +8,8 @@ import HeroType from "./components/HeroType";
 import TopBar from "./components/TopBar";
 import WeatherScene from "./components/WeatherScene";
 import type { SceneEngine } from "./scene/engine";
+import { useCityTransition } from "./hooks/useCityTransition";
+import { useReducedMotion } from "./hooks/useReducedMotion";
 
 import Header from "./components/header/header";
 import MainInput from "./features/mainInput/mainInput";
@@ -18,10 +20,11 @@ import WindGraph from "./features/windGraph/windGraph";
 import UnitSelector from "./components/unitSelector/UnitSelector";
 import Footer from "./components/footer/footer";
 
-type Hero = { city: string; temp: string; line: string };
+type Hero = { city: string; temp: string; tempValue: number | null; line: string };
 
 // Development aid for checking mask alignment without searching:
-// `?debug=mask&city=São Paulo&temp=−12°` replaces the hero text.
+// `?debug=mask&city=São Paulo&temp=−12°` replaces the hero text (shown as
+// given, without counting).
 function debugHero(hero: Hero | null): Hero | null {
   if (!import.meta.env.DEV) return hero;
   const q = new URLSearchParams(window.location.search);
@@ -29,6 +32,7 @@ function debugHero(hero: Hero | null): Hero | null {
   return {
     city: q.get("city") ?? hero?.city ?? "",
     temp: q.get("temp") ?? hero?.temp ?? "",
+    tempValue: q.has("temp") ? null : (hero?.tempValue ?? null),
     line: hero?.line ?? "",
   };
 }
@@ -61,7 +65,8 @@ function useFirstLoad() {
 const App = () => {
   useDevScenePreview();
   useFirstLoad();
-  const hero = debugHero(useAppSelector(selectHero));
+  const storeHero = debugHero(useAppSelector(selectHero));
+  const storeParams = useAppSelector(selectSceneParams);
   const [heroEls, setHeroEls] = useState<{ letters: HTMLElement[]; textBoxes: HTMLElement[] }>({
     letters: [],
     textBoxes: [],
@@ -72,6 +77,14 @@ const App = () => {
   );
   // The scene engine, once WeatherScene has made it; the hero reads its frames.
   const [engine, setEngine] = useState<SceneEngine | null>(null);
+  // What the hero and scene show lags the store during a city change, so the
+  // old weather can clear and the letters swap before the new weather lands.
+  const { hero, label, params } = useCityTransition(
+    engine,
+    storeHero,
+    storeParams,
+    useReducedMotion(),
+  );
   const [fontLoaded, setFontLoaded] = useState(false); // state to check if font have loaded
   const [isCalled, setIsCalled] = useState<boolean>(false); // state to check if API has been called once
   const [unitSystem, setUnitSystem] = useState<string>("Metric"); // state to check if API has been called once
@@ -88,6 +101,7 @@ const App = () => {
     <>
       <TopBar />
       <WeatherScene
+        params={params}
         letters={heroEls.letters}
         textBoxes={heroEls.textBoxes}
         onEngine={setEngine}
@@ -95,7 +109,9 @@ const App = () => {
       {hero && (
         <HeroType
           city={hero.city}
+          label={label}
           temp={hero.temp}
+          tempValue={hero.tempValue}
           line={hero.line}
           onLetters={onLetters}
           onFrame={engine?.onFrame}

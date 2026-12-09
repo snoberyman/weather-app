@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import HeroType, { fitHeroFontSize } from './HeroType'
 import { ZERO_LEVELS } from '../scene/levels'
@@ -175,5 +175,128 @@ describe('HeroType letter effects', () => {
     )
     unmount()
     expect(off).toHaveBeenCalled()
+  })
+})
+
+describe('HeroType city change', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const ghost = (container: HTMLElement) => container.querySelector('.hero-ghost')
+  const cityText = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('.hero-city .glyph')).map((g) => g.textContent).join('')
+
+  it('keeps an accessible name equal to the new city through and after the sequence', () => {
+    const { rerender, container } = render(
+      <HeroType city="Oslo" temp="3°" line="" onLetters={() => {}} />,
+    )
+    rerender(<HeroType city="Lima" temp="19°" line="" onLetters={() => {}} />)
+    expect(screen.getAllByRole('heading')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Lima' })).toBeInTheDocument()
+    // The outgoing letters stay on screen while they drop, hidden from readers.
+    expect(ghost(container)).toHaveAttribute('aria-hidden', 'true')
+    expect(ghost(container)).toHaveTextContent('Oslo')
+
+    act(() => vi.advanceTimersByTime(1500))
+    expect(ghost(container)).toBeNull()
+    expect(screen.getAllByRole('heading')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Lima' })).toBeInTheDocument()
+    expect(cityText(container)).toBe('Lima')
+  })
+
+  it('announces the label it is given before the letters change', () => {
+    render(<HeroType city="Oslo" label="Lima" temp="3°" line="" onLetters={() => {}} />)
+    expect(screen.getByRole('heading', { name: 'Lima' })).toBeInTheDocument()
+  })
+
+  it('staggers the incoming letters inside the 600 ms swap', () => {
+    const { rerender, container } = render(
+      <HeroType city="Oslo" temp="3°" line="" onLetters={() => {}} />,
+    )
+    rerender(<HeroType city="Reykjavík" temp="3°" line="" onLetters={() => {}} />)
+    const delays = Array.from(container.querySelectorAll<HTMLElement>('.hero-city .glyph-in')).map(
+      (el) => parseFloat(el.style.animationDelay),
+    )
+    expect(delays).toHaveLength(9)
+    expect(delays[0]).toBe(0)
+    expect(Math.max(...delays)).toBeLessThanOrEqual(350)
+  })
+
+  it('withholds the letters from the scene until the swap has landed', () => {
+    const onLetters = vi.fn()
+    const { rerender } = render(<HeroType city="Oslo" temp="3°" line="" onLetters={onLetters} />)
+    rerender(<HeroType city="Lima" temp="3°" line="" onLetters={onLetters} />)
+    expect(onLetters).toHaveBeenLastCalledWith([], [])
+    act(() => vi.advanceTimersByTime(600))
+    const els = onLetters.mock.calls.at(-1)![0] as HTMLElement[]
+    expect(els.map((el) => el.textContent).join('')).toBe('Lima3°')
+  })
+
+  it('cross-fades in 200 ms under reduced motion', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('reduce'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    const { rerender, container } = render(
+      <HeroType city="Oslo" temp="3°" line="" onLetters={() => {}} />,
+    )
+    rerender(<HeroType city="Lima" temp="3°" line="" onLetters={() => {}} />)
+    expect(container.querySelector('.hero-city .glyph-fade-in')).not.toBeNull()
+    expect(container.querySelector('.hero-city .glyph-in')).toBeNull()
+    act(() => vi.advanceTimersByTime(200))
+    expect(ghost(container)).toBeNull()
+  })
+})
+
+describe('HeroType temperature', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const tempGlyphs = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('.hero-temp .glyph')).map((g) => g.textContent).join('')
+
+  it('counts the visible digits while readers get the new value at once', () => {
+    const { rerender, container } = render(
+      <HeroType city="Oslo" temp="3°" tempValue={3} line="" onLetters={() => {}} />,
+    )
+    rerender(<HeroType city="Oslo" temp="37°" tempValue={37} line="" onLetters={() => {}} />)
+    expect(screen.getByText('37°', { selector: '.sr-only' })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(300))
+    const mid = tempGlyphs(container)
+    expect(mid).not.toBe('37°')
+    expect(mid).not.toBe('3°')
+    act(() => vi.advanceTimersByTime(500))
+    expect(tempGlyphs(container)).toBe('37°')
+  })
+
+  it('counts below zero with a real minus sign', () => {
+    const { rerender, container } = render(
+      <HeroType city="Oslo" temp="2°" tempValue={2} line="" onLetters={() => {}} />,
+    )
+    rerender(<HeroType city="Oslo" temp="−4°" tempValue={-4} line="" onLetters={() => {}} />)
+    act(() => vi.advanceTimersByTime(800))
+    expect(tempGlyphs(container)).toBe('−4°')
+  })
+
+  it('reports the temperature glyphs to the scene once the count settles', () => {
+    const onLetters = vi.fn()
+    const { rerender } = render(
+      <HeroType city="Oslo" temp="3°" tempValue={3} line="" onLetters={onLetters} />,
+    )
+    rerender(<HeroType city="Oslo" temp="48°" tempValue={48} line="" onLetters={onLetters} />)
+    const during = onLetters.mock.calls.length
+    act(() => vi.advanceTimersByTime(300))
+    expect(onLetters.mock.calls.length).toBe(during)
+    act(() => vi.advanceTimersByTime(500))
+    const els = onLetters.mock.calls.at(-1)![0] as HTMLElement[]
+    expect(els.map((el) => el.textContent).join('')).toBe('Oslo48°')
   })
 })

@@ -3,7 +3,7 @@ import { maskFromAlpha, type TextMask } from '../textMask'
 import { ZERO_LEVELS } from '../levels'
 import type { LayerContext } from '../engine'
 import type { SceneParams } from '../types'
-import { MELT_SECONDS, MELT_THRESHOLD, createSnowLayer, makeFlake, stepFlake } from './snow'
+import { MELT_SECONDS, MELT_THRESHOLD, createSnowLayer, makeFlake, pileAlpha, stepFlake } from './snow'
 
 // 100×100 one-pixel cells with a solid 10×10 block at (50, 50).
 function blockMask() {
@@ -131,5 +131,22 @@ describe('snow layer settle and melt cycle', () => {
     layer.update(0, ctx(slabMask(), 2))
     expect(layer.settled).toBe(0)
     expect(layer.melting).toBe(false)
+  })
+})
+
+describe('pileAlpha', () => {
+  it('shows a settled pile in full while snow is falling', () => {
+    expect(pileAlpha(1, 0)).toBe(1)
+    expect(pileAlpha(2, 0)).toBe(1)
+  })
+
+  it('fades the pile with the snow level when the weather clears', () => {
+    expect(pileAlpha(0.25, 0)).toBeCloseTo(0.5)
+    expect(pileAlpha(0, 0)).toBe(0)
+  })
+
+  it('follows the melt when that is further along', () => {
+    expect(pileAlpha(1, 0.75)).toBeCloseTo(0.25)
+    expect(pileAlpha(0.1, 0.5)).toBeCloseTo(0.2)
   })
 })

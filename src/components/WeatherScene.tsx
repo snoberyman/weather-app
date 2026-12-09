@@ -4,9 +4,11 @@
 // between the canvases (z-index 1), so weather can pass behind and in front.
 // A white overlay above both flashes the page when lightning strikes; the
 // hero's own letter effects subscribe to the same engine through `onEngine`.
+//
+// The scene parameters come in as a prop rather than straight from the store:
+// on a city change, useCityTransition holds the old weather until the old
+// letters are gone and only then passes the new parameters down.
 import { useEffect, useRef } from "react";
-import { selectSceneParams } from "../app/selectors";
-import { useAppSelector } from "../app/store";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 import { createSceneEngine, type Layer, type SceneEngine } from "../scene/engine";
 import { createCelestialLayer } from "../scene/layers/celestial";
@@ -46,6 +48,7 @@ function devParams(p: SceneParams): SceneParams {
 const canvasClass = "pointer-events-none fixed inset-0 h-full w-full";
 
 interface WeatherSceneProps {
+  params: SceneParams | null;
   letters: HTMLElement[];
   textBoxes: HTMLElement[];
   // Hands the engine out once it exists (and null once it is gone), so the
@@ -53,12 +56,11 @@ interface WeatherSceneProps {
   onEngine?: (engine: SceneEngine | null) => void;
 }
 
-export default function WeatherScene({ letters, textBoxes, onEngine }: WeatherSceneProps) {
+export default function WeatherScene({ params, letters, textBoxes, onEngine }: WeatherSceneProps) {
   const backRef = useRef<HTMLCanvasElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<SceneEngine | null>(null);
-  const params = useAppSelector(selectSceneParams);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {

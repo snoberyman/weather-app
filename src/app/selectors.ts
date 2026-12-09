@@ -55,7 +55,14 @@ export const selectSceneParams: (s: RootState) => SceneParams | null =
 
 export const selectHero: (
   s: RootState,
-) => { city: string; temp: string; line: string } | null = createSelector(
+) => {
+  city: string;
+  temp: string;
+  // The same temperature as a whole number in the chosen unit, which the
+  // hero counts from and to when the city or the unit changes.
+  tempValue: number | null;
+  line: string;
+} | null = createSelector(
   [(s: RootState) => s.weather.data, (s: RootState) => s.weather.units],
   (data, units) => {
     if (!data) return null;
@@ -71,9 +78,11 @@ export const selectHero: (
       current.wind_dir,
       units,
     );
+    const value = metric ? current.temp_c : current.temp_f;
     return {
       city: location.name,
-      temp: formatTemp(metric ? current.temp_c : current.temp_f, units),
+      temp: formatTemp(value, units),
+      tempValue: value === null ? null : Math.round(value),
       line: `${current.condition.text}, feels like ${feels}. Wind ${wind}`,
     };
   },

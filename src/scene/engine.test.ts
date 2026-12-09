@@ -1,0 +1,120 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { createSceneEngine, type SceneEngine } from './engine'
+import type { FrameState, SceneParams } from './types'
+
+const RAIN: SceneParams = {
+  kind: 'rain',
+  intensity: 'moderate',
+  precip: 'rain',
+  isDay: true,
+  windKph: 0,
+  windDegree: 0,
+  sunProgress: null,
+}
+
+// A hand-cranked animation loop: each pump() runs one frame `ms` later.
+let queue: FrameRequestCallback[] = []
+let now = 0
+function pump(frames = 1, ms = 100) {
+  for (let i = 0; i < frames; i++) {
+    now += ms
+    const due = queue
+    queue = []
+    for (const cb of due) cb(now)
+  }
+}
+
+let hidden = false
+function setHidden(on: boolean) {
+  hidden = on
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
+let engine: SceneEngine
+let last: FrameState | null
+beforeEach(() => {
+  queue = []
+  now = 0
+  hidden = false
+  last = null
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => queue.push(cb))
+  vi.stubGlobal('cancelAnimationFrame', () => (queue = []))
+  engine = createSceneEngine(document.createElement('canvas'), document.createElement('canvas'), {
+    reducedMotion: false,
+    layers: [],
+  })
+  engine.onFrame((f) => (last = f))
+  engine.setParams(RAIN)
+  pump(150) // 15 s: rain has eased in
+})
+
+afterEach(() => {
+  engine.destroy()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('clearWeather', () => {
+  it('fades the levels to zero over its duration', async () => {
+    const full = last!.levels.rain
+    expect(full).toBeGreaterThan(0.9)
+    const done = engine.clearWeather(500)
+    pump(2)
+    expect(last!.levels.rain).toBeCloseTo(full * 0.6, 1)
+    pump(4)
+    await done
+    expect(last!.levels.rain).toBe(0)
+  })
+
+  it('keeps what is on screen when a clear is interrupted by new weather', async () => {
+    const first = engine.clearWeather(500)
+    pump(2)
+    const mid = last!.levels.rain
+    engine.setParams(RAIN)
+    await first
+    pump(1, 16)
+    expect(last!.levels.rain).toBeGreaterThan(mid * 0.9)
+  })
+
+  it('keeps what is on screen when a clear is interrupted by another clear', async () => {
+    const first = engine.clearWeather(500)
+    pump(2)
+    const mid = last!.levels.rain
+    const second = engine.clearWeather(500)
+    await first
+    pump(1, 16)
+    expect(last!.levels.rain).toBeGreaterThan(mid * 0.9)
+    pump(6)
+    await second
+    expect(last!.levels.rain).toBe(0)
+  })
+
+  it('resolves at once when the weather is already clear', async () => {
+    const first = engine.clearWeather(500)
+    pump(6)
+    await first
+    const again = vi.fn()
+    void engine.clearWeather(500).then(again)
+    await Promise.resolve()
+    expect(again).toHaveBeenCalled()
+  })
+
+  it('resolves when the tab is hidden mid-clear, without waiting for frames', async () => {
+    const done = vi.fn()
+    void engine.clearWeather(500).then(done)
+    pump(1)
+    setHidden(true)
+    await Promise.resolve()
+    expect(done).toHaveBeenCalled()
+  })
+
+  it('resolves immediately while the tab is hidden', async () => {
+    setHidden(true)
+    const done = vi.fn()
+    void engine.clearWeather(500).then(done)
+    await Promise.resolve()
+    expect(done).toHaveBeenCalled()
+  })
+})
