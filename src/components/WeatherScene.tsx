@@ -2,7 +2,8 @@
 // ends at lifecycle and inputs: create the engine once, pass it new parameters
 // and letters when they change, destroy it on unmount. The hero text sits
 // between the canvases (z-index 1), so weather can pass behind and in front.
-// A white overlay above both flashes the page when lightning strikes.
+// A white overlay above both flashes the page when lightning strikes; the
+// hero's own letter effects subscribe to the same engine through `onEngine`.
 import { useEffect, useRef } from "react";
 import { selectSceneParams } from "../app/selectors";
 import { useAppSelector } from "../app/store";
@@ -16,6 +17,7 @@ import { createMaskDebugLayer } from "../scene/layers/maskDebug";
 import { createRainLayer } from "../scene/layers/rain";
 import { createSkyLayer } from "../scene/layers/sky";
 import { createSnowLayer } from "../scene/layers/snow";
+import { FLASH_OVERLAY_OPACITY } from "../scene/letterEffects";
 import type { Intensity, Precip, SceneParams } from "../scene/types";
 
 // Development-only alignment overlay; production builds drop the check entirely.
@@ -41,18 +43,17 @@ function devParams(p: SceneParams): SceneParams {
   };
 }
 
-// Peak opacity of the lightning overlay; enough to read as a flash without
-// washing the hero type out for longer than a blink.
-const FLASH_OPACITY = 0.3;
-
 const canvasClass = "pointer-events-none fixed inset-0 h-full w-full";
 
 interface WeatherSceneProps {
   letters: HTMLElement[];
   textBoxes: HTMLElement[];
+  // Hands the engine out once it exists (and null once it is gone), so the
+  // hero can subscribe to its frames for the letter effects.
+  onEngine?: (engine: SceneEngine | null) => void;
 }
 
-export default function WeatherScene({ letters, textBoxes }: WeatherSceneProps) {
+export default function WeatherScene({ letters, textBoxes, onEngine }: WeatherSceneProps) {
   const backRef = useRef<HTMLCanvasElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
@@ -83,23 +84,25 @@ export default function WeatherScene({ letters, textBoxes }: WeatherSceneProps) 
       maskScale: debug ? 1 : 2,
     });
     engineRef.current = engine;
+    onEngine?.(engine);
 
     // The engine publishes the flash every frame; the style is written only
     // when it changes, so a calm sky costs no DOM writes. Under reduced
     // motion the engine keeps the flash at 0.
     let shown = 0;
     const offFrame = engine.onFrame(({ flash }) => {
-      const opacity = flash * flash * FLASH_OPACITY;
+      const opacity = flash * flash * FLASH_OVERLAY_OPACITY;
       if (opacity === shown || !flashRef.current) return;
       shown = opacity;
       flashRef.current.style.opacity = String(opacity);
     });
     return () => {
       offFrame();
+      onEngine?.(null);
       engine.destroy();
       engineRef.current = null;
     };
-  }, []);
+  }, [onEngine]);
 
   useEffect(() => {
     engineRef.current?.setReducedMotion(reducedMotion);

@@ -6,6 +6,7 @@ import { setPreview } from "./app/weatherSlice";
 import { SCENE_KINDS, type SceneKind } from "./scene/types";
 import HeroType from "./components/HeroType";
 import WeatherScene from "./components/WeatherScene";
+import type { SceneEngine } from "./scene/engine";
 
 import Header from "./components/header/header";
 import MainInput from "./features/mainInput/mainInput";
@@ -55,6 +56,8 @@ const App = () => {
     (letters: HTMLElement[], textBoxes: HTMLElement[]) => setHeroEls({ letters, textBoxes }),
     [],
   );
+  // The scene engine, once WeatherScene has made it; the hero reads its frames.
+  const [engine, setEngine] = useState<SceneEngine | null>(null);
   const [fontLoaded, setFontLoaded] = useState(false); // state to check if font have loaded
   const [isCalled, setIsCalled] = useState<boolean>(false); // state to check if API has been called once
   const [unitSystem, setUnitSystem] = useState<string>("Metric"); // state to check if API has been called once
@@ -69,13 +72,18 @@ const App = () => {
 
   return (
     <>
-      <WeatherScene letters={heroEls.letters} textBoxes={heroEls.textBoxes} />
+      <WeatherScene
+        letters={heroEls.letters}
+        textBoxes={heroEls.textBoxes}
+        onEngine={setEngine}
+      />
       {hero && (
         <HeroType
           city={hero.city}
           temp={hero.temp}
           line={hero.line}
           onLetters={onLetters}
+          onFrame={engine?.onFrame}
         />
       )}
       {/* The old interface, kept above the scene canvases until the redesign replaces it. */}

@@ -44,8 +44,12 @@ export interface Levels {
 export interface FrameState {
   time: number; // seconds since the engine started
   gust: number; // -1..1, a slowly varying gust signal
-  windKph: number;
+  windKph: number; // signed like the rain's wind: positive blows to the right
   flash: number; // 0..1 lightning brightness
   sunProgress: number | null;
-  cloudShadowX: number; // 0..1 position of the cloud shadow sweep
+  cloudShadowX: number; // 0..1 position of the cloud shadow sweep, one viewport per cycle
+  isDay: boolean;
+  // The eased effect levels, so letter effects fade in and out with the scene
+  // instead of switching when the condition changes.
+  levels: Levels;
 }

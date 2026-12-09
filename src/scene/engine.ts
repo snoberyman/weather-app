@@ -6,6 +6,7 @@
 // Two canvases sit on either side of the hero text in z-order, so a layer can
 // draw a raindrop behind the letters and its splash in front of them.
 import { easeLevels, targetLevels, ZERO_LEVELS } from './levels';
+import { driftDirection, driftSpeed } from './noise';
 import { canvasDpr, particleBudget, QualityMonitor } from './quality';
 import { buildTextMask, type TextMask } from './textMask';
 import type { FrameState, Levels, SceneParams } from './types';
@@ -195,13 +196,19 @@ export function createSceneEngine(
       for (const layer of layers) layer.draw(backCtx, frontCtx, c);
     }
 
+    // The cloud shadow sweeps at the nearest cloud layer's drift speed and in
+    // its direction, wrapping once per viewport width.
+    const direction = driftDirection(params.windDegree);
+    const sweep = (time * driftSpeed(params.windKph) * direction) / Math.max(width, 1);
     const state: FrameState = {
       time,
       gust: reducedMotion ? 0 : gustAt(time),
-      windKph: params.windKph,
+      windKph: params.windKph * direction,
       flash: reducedMotion ? 0 : flash,
       sunProgress: params.sunProgress,
-      cloudShadowX: ((time * (4 + params.windKph * 2.2)) / Math.max(width, 1)) % 1,
+      cloudShadowX: sweep - Math.floor(sweep),
+      isDay: params.isDay,
+      levels,
     };
     for (const cb of listeners) cb(state);
   }

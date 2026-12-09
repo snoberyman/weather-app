@@ -1,6 +1,8 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
 import HeroType, { fitHeroFontSize } from './HeroType'
+import { ZERO_LEVELS } from '../scene/levels'
+import type { FrameState } from '../scene/types'
 
 describe('HeroType', () => {
   it('splits the city into one glyph per letter with an accessible name', () => {
@@ -70,5 +72,108 @@ describe('HeroType text boxes', () => {
     const onLetters = vi.fn()
     render(<HeroType city="Oslo" temp="3°" line="" onLetters={onLetters} />)
     expect(onLetters.mock.calls.at(-1)![1]).toEqual([])
+  })
+})
+
+describe('HeroType letter effects', () => {
+  const frame = (over: Partial<FrameState> = {}): FrameState => ({
+    time: 2,
+    gust: 1,
+    windKph: 40,
+    flash: 0,
+    sunProgress: 0.3,
+    cloudShadowX: 0.25,
+    isDay: true,
+    levels: { ...ZERO_LEVELS, sun: 1 },
+    ...over,
+  })
+
+  // A stand-in for SceneEngine.onFrame that lets the test drive frames.
+  function frameSource() {
+    let cb: ((f: FrameState) => void) | null = null
+    const onFrame = vi.fn((next: (f: FrameState) => void) => {
+      cb = next
+      return () => {
+        cb = null
+      }
+    })
+    return { onFrame, emit: (f: FrameState) => act(() => cb?.(f)) }
+  }
+
+  function mockReducedMotion(on: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: on && query.includes('reduce'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  const leans = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>('.glyph-inner')).map((el) =>
+      el.style.getPropertyValue('--lean'),
+    )
+
+  it('leans the letters in a gust', () => {
+    mockReducedMotion(false)
+    const { onFrame, emit } = frameSource()
+    const { container } = render(
+      <HeroType city="Oslo" temp="3°" line="" onLetters={() => {}} onFrame={onFrame} />,
+    )
+    emit(frame())
+    const values = leans(container)
+    expect(values).toHaveLength(6)
+    expect(values.some((v) => parseFloat(v) !== 0)).toBe(true)
+    expect(values.every((v) => v.endsWith('deg'))).toBe(true)
+  })
+
+  it('keeps the letters upright under reduced motion', () => {
+    mockReducedMotion(true)
+    const { onFrame, emit } = frameSource()
+    const { container } = render(
+      <HeroType city="Oslo" temp="3°" line="" onLetters={() => {}} onFrame={onFrame} />,
+    )
+    emit(frame())
+    expect(leans(container).every((v) => v === '0deg')).toBe(true)
+  })
+
+  it('writes the sun shadow, flash and cloud sweep to the hero root', () => {
+    mockReducedMotion(false)
+    const { onFrame, emit } = frameSource()
+    const { container } = render(
+      <HeroType city="Oslo" temp="3°" line="" onLetters={() => {}} onFrame={onFrame} />,
+    )
+    emit(frame({ flash: 0.5, cloudShadowX: 0.25, sunProgress: 0 }))
+    const root = container.querySelector<HTMLElement>('.hero-type')!
+    expect(parseFloat(root.style.getPropertyValue('--shadow-x'))).toBeGreaterThan(0)
+    expect(root.style.getPropertyValue('--shadow-x')).toMatch(/em$/)
+    expect(root.style.getPropertyValue('--shadow-y')).toMatch(/em$/)
+    expect(root.style.getPropertyValue('--shadow-blur')).toMatch(/em$/)
+    expect(root.style.getPropertyValue('--flash')).toBe('0.5')
+    expect(root.style.getPropertyValue('--cloud-x')).toBe('0.25')
+  })
+
+  it('never re-renders on a frame', () => {
+    mockReducedMotion(false)
+    const { onFrame, emit } = frameSource()
+    const onLetters = vi.fn()
+    render(<HeroType city="Oslo" temp="3°" line="" onLetters={onLetters} onFrame={onFrame} />)
+    const calls = onLetters.mock.calls.length
+    emit(frame())
+    emit(frame({ time: 3 }))
+    expect(onLetters.mock.calls.length).toBe(calls)
+  })
+
+  it('unsubscribes on unmount', () => {
+    mockReducedMotion(false)
+    const off = vi.fn()
+    const onFrame = vi.fn(() => off)
+    const { unmount } = render(
+      <HeroType city="Oslo" temp="3°" line="" onLetters={() => {}} onFrame={onFrame} />,
+    )
+    unmount()
+    expect(off).toHaveBeenCalled()
   })
 })

@@ -4,11 +4,8 @@
 // so the field never pulses in unison; under reduced motion they hold still.
 import { mix, rgba } from '../color';
 import { createPaletteFade } from '../palettes';
+import { DEFAULT_SUN_PROGRESS } from '../sun';
 import type { Layer } from '../engine';
-
-// Where the sun sits when there is no real clock (a previewed scene): late
-// afternoon, low on the right, clear of the left-aligned hero type.
-const DEFAULT_PROGRESS = 0.8;
 
 // Glow rings from outside in: radius as a multiple of the disc, and opacity.
 const RINGS: [radius: number, alpha: number][] = [
@@ -70,7 +67,7 @@ export function createCelestialLayer(): Layer {
       const { width: w, height: h, levels } = c;
 
       if (levels.sun > 0.001) {
-        const p = c.params.sunProgress ?? DEFAULT_PROGRESS;
+        const p = c.params.sunProgress ?? DEFAULT_SUN_PROGRESS;
         const x = w * (0.12 + 0.76 * p);
         const y = h * (0.6 - 0.48 * Math.sin(Math.PI * p));
         const radius = Math.min(w, h) * 0.075;
