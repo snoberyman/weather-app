@@ -38,6 +38,8 @@ export interface SceneEngine {
   refreshMask(): void;
   clearWeather(ms?: number): Promise<void>;
   setReducedMotion(on: boolean): void;
+  // A lightning strike: the published flash jumps to 1 and decays from there.
+  strike(): void;
   onFrame(cb: (f: FrameState) => void): () => void;
   destroy(): void;
 }
@@ -63,6 +65,15 @@ const NEUTRAL: SceneParams = {
 // Longest step a layer is asked to simulate; after a stall (debugger, slow
 // frame) particles jump at most this far instead of teleporting.
 const MAX_DT = 0.1;
+
+// Seconds for a lightning flash to fade from full to nothing.
+export const FLASH_SECONDS = 0.3;
+
+// Linear fall-off; DOM effects shape it further (the overlay squares it so the
+// flash snaps bright and dies quickly).
+export function decayFlash(flash: number, dt: number): number {
+  return Math.max(0, flash - dt / FLASH_SECONDS);
+}
 
 const lerpLevels = (a: Levels, b: Levels, t: number): Levels => {
   const out = { ...a };
@@ -97,6 +108,7 @@ export function createSceneEngine(
   let width = 0;
   let height = 0;
   let time = 0;
+  let flash = 0;
   let rafId: number | null = null;
   let lastNow: number | null = null;
   let destroyed = false;
@@ -162,6 +174,10 @@ export function createSceneEngine(
     }
     mask?.setScroll(window.scrollX, window.scrollY);
 
+    // Decayed before the layers run, so a strike during this frame publishes
+    // a full flash.
+    flash = decayFlash(flash, dt);
+
     const c: LayerContext = {
       width,
       height,
@@ -183,7 +199,7 @@ export function createSceneEngine(
       time,
       gust: reducedMotion ? 0 : gustAt(time),
       windKph: params.windKph,
-      flash: 0, // lightning drives the flash through its own strike callback
+      flash: reducedMotion ? 0 : flash,
       sunProgress: params.sunProgress,
       cloudShadowX: ((time * (4 + params.windKph * 2.2)) / Math.max(width, 1)) % 1,
     };
@@ -301,6 +317,9 @@ export function createSceneEngine(
       } else {
         start();
       }
+    },
+    strike() {
+      if (!reducedMotion) flash = 1;
     },
     onFrame(cb) {
       listeners.add(cb);
