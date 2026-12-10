@@ -51,7 +51,7 @@ describe('HourlyStrip', () => {
 
   it('can be scrolled from the keyboard', () => {
     render(<HourlyStrip forecast={forecast} localtime="2026-12-09 19:10" units="metric" />)
-    expect(screen.getByRole('region', { name: 'Hourly forecast, scrolls sideways' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('region', { name: 'Hourly forecast' })).toHaveAttribute('tabindex', '0')
   })
 
   it('is named apart from its section, so the landmark list stays unambiguous', () => {

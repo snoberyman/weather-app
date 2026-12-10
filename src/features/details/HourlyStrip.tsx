@@ -21,7 +21,7 @@ export default function HourlyStrip({ forecast, localtime, units }: HourlyStripP
       // Named apart from its "Next 24 hours" section: two regions with one
       // name are indistinguishable in a screen reader's landmark list.
       role="region"
-      aria-label="Hourly forecast, scrolls sideways"
+      aria-label="Hourly forecast"
       tabIndex={0}
       className="-mx-1 overflow-x-auto px-1 pb-3 [scrollbar-color:var(--ink-soft)_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
     >
