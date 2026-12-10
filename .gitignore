@@ -29,3 +29,6 @@ dist-ssr
 
 # Brainstorm mockups
 .superpowers
+
+# Playwright MCP session output
+.playwright-mcp/
