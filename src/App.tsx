@@ -64,7 +64,11 @@ function useFirstLoad() {
 const App = () => {
   useDevScenePreview();
   useFirstLoad();
-  const storeHero = debugHero(useAppSelector(selectHero));
+  const selectedHero = useAppSelector(selectHero);
+  // Memoised: a fresh debug hero each render re-ran the transition, which
+  // re-rendered the hero and reported new letters, which rendered App again:
+  // an endless update loop under `?debug=mask&city=…`.
+  const storeHero = useMemo(() => debugHero(selectedHero), [selectedHero]);
   const storeParams = useAppSelector(selectSceneParams);
   const [heroEls, setHeroEls] = useState<{ letters: HTMLElement[]; textBoxes: HTMLElement[] }>({
     letters: [],
