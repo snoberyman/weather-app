@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Lives outside netlify/functions/: Netlify deploys every file in that folder as a function.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HandlerEvent, HandlerContext } from '@netlify/functions'
 
@@ -13,8 +14,8 @@ vi.mock('axios', () => {
 })
 
 import axios from 'axios'
-import { handler, resolveQuery } from './fetchWeather'
-import { corsHeaders } from './_shared/http'
+import { handler, resolveQuery } from '../functions/fetchWeather'
+import { corsHeaders } from '../functions/_shared/http'
 
 const get = vi.mocked(axios.get)
 
