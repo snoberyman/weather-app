@@ -36,7 +36,8 @@ const RIGHT: Glyph = { text: 'B', x: 150, y: 150, width: 150, height: 10 }
 function marked(mask: TextMask, fromX = 0, toX = 300) {
   const cells: [number, number][] = []
   for (let y = 100; y < 150; y++)
-    for (let x = fromX; x < toX; x++) if (mask.isSolid(x + 0.5, y + 0.5)) cells.push([x + 0.5, y + 0.5])
+    for (let x = fromX; x < toX; x++)
+      if (mask.isSolid(x + 0.5, y + 0.5)) cells.push([x + 0.5, y + 0.5])
   return cells
 }
 
@@ -117,7 +118,8 @@ describe('snow layer settle and melt cycle', () => {
     // Cells the settled flakes added above the slab.
     const marked: [number, number][] = []
     for (let y = 100; y < 150; y++)
-      for (let x = 0; x < 300; x++) if (mask.isSolid(x + 0.5, y + 0.5)) marked.push([x + 0.5, y + 0.5])
+      for (let x = 0; x < 300; x++)
+        if (mask.isSolid(x + 0.5, y + 0.5)) marked.push([x + 0.5, y + 0.5])
     expect(marked.length).toBeGreaterThan(0)
 
     layer.update(1 / 30, c)
@@ -143,7 +145,6 @@ describe('snow layer settle and melt cycle', () => {
     layer.update(1 / 30, ctx(mask, 0))
     expect(layer.melting).toBe(true)
   })
-
 })
 
 describe('snow layer when the mask is rebuilt', () => {

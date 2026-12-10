@@ -154,7 +154,13 @@ describe('mask rebuilds', () => {
     const el = document.createElement('span')
     el.textContent = 'A'
     el.getBoundingClientRect = () =>
-      ({ ...rect, x: rect.left, y: rect.top, right: rect.left + rect.width, bottom: rect.top + rect.height }) as DOMRect
+      ({
+        ...rect,
+        x: rect.left,
+        y: rect.top,
+        right: rect.left + rect.width,
+        bottom: rect.top + rect.height,
+      }) as DOMRect
     return el
   }
   const builds = () => vi.mocked(buildTextMask).mock.calls.length

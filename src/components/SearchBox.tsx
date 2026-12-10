@@ -155,7 +155,10 @@ const SearchBox = () => {
       {status === 'error' && error && (
         // The error sits on the same solid surface as the input: bare text over the
         // scene could land on a cloud or in thick fog and lose its contrast.
-        <div role="alert" className="mt-2 rounded-md border border-[var(--ink)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)]">
+        <div
+          role="alert"
+          className="mt-2 rounded-md border border-[var(--ink)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)]"
+        >
           <p>{error.message}</p>
           {error.retryable && (
             <button

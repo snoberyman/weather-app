@@ -12,7 +12,10 @@ function gate() {
 describe('createSequencer', () => {
   it('runs every step in order and resolves done', async () => {
     const seen: number[] = []
-    const result = await createSequencer().run([() => void seen.push(1), async () => void seen.push(2)])
+    const result = await createSequencer().run([
+      () => void seen.push(1),
+      async () => void seen.push(2),
+    ])
     expect(seen).toEqual([1, 2])
     expect(result).toBe('done')
   })

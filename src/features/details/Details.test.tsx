@@ -37,7 +37,9 @@ const forecast: Forecast = {
 
 describe('HourlyStrip', () => {
   it('lists 24 hours from now, in the chosen unit', () => {
-    const { rerender } = render(<HourlyStrip forecast={forecast} localtime="2026-12-09 19:10" units="metric" />)
+    const { rerender } = render(
+      <HourlyStrip forecast={forecast} localtime="2026-12-09 19:10" units="metric" />,
+    )
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(items).toHaveLength(24)
     expect(items[0]).toHaveTextContent('Now')

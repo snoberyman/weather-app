@@ -55,7 +55,12 @@ export default function Details({ palette }: DetailsProps) {
           >
             <ChartBoundary>
               <Suspense fallback={chartSlot(300)}>
-                <WindChart forecast={forecast} units={units} colours={colours} reducedMotion={reducedMotion} />
+                <WindChart
+                  forecast={forecast}
+                  units={units}
+                  colours={colours}
+                  reducedMotion={reducedMotion}
+                />
               </Suspense>
             </ChartBoundary>
           </Section>
@@ -69,7 +74,12 @@ export default function Details({ palette }: DetailsProps) {
           >
             <ChartBoundary>
               <Suspense fallback={chartSlot(260)}>
-                <RainChart forecast={forecast} units={units} colours={colours} reducedMotion={reducedMotion} />
+                <RainChart
+                  forecast={forecast}
+                  units={units}
+                  colours={colours}
+                  reducedMotion={reducedMotion}
+                />
               </Suspense>
             </ChartBoundary>
           </Section>

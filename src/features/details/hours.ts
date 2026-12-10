@@ -14,7 +14,10 @@ export function nextHours(forecast: Forecast, localtime: string, count: number):
   const [date, clock = '0:00'] = localtime.split(' ')
   const hourNow = parseInt(clock, 10) || 0
   const days = forecast.forecastday
-  const today = Math.max(0, days.findIndex((d) => d.date === date))
+  const today = Math.max(
+    0,
+    days.findIndex((d) => d.date === date),
+  )
   const run = days.slice(today).flatMap((d) => d.hour)
   return run.slice(hourNow, hourNow + count)
 }

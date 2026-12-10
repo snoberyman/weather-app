@@ -9,15 +9,15 @@
 // the result is kept as an ImageBitmap. Per frame the layers only blit it.
 
 export interface NoiseSpec {
-  width: number; // tile size in px
-  height: number;
-  freqX: number; // feTurbulence baseFrequency; low values give large shapes
-  freqY: number;
-  octaves: number;
-  seed: number;
+  width: number // tile size in px
+  height: number
+  freqX: number // feTurbulence baseFrequency; low values give large shapes
+  freqY: number
+  octaves: number
+  seed: number
   // Turns a raw noise value (about 0.2..0.8, centred on 0.5) and the pixel's
   // vertical position in the tile (0 top, 1 bottom) into an alpha 0..1.
-  shape: (noise: number, y: number) => number;
+  shape: (noise: number, y: number) => number
 }
 
 function turbulenceSvg({ width, height, freqX, freqY, octaves, seed }: NoiseSpec): string {
@@ -30,7 +30,7 @@ function turbulenceSvg({ width, height, freqX, freqY, octaves, seed }: NoiseSpec
 <feColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/>
 </filter>
 <rect width='100%' height='100%' filter='url(#n)'/>
-</svg>`;
+</svg>`
 }
 
 // Box blur, one horizontal and one vertical pass. Horizontally it wraps, so a
@@ -41,45 +41,45 @@ function turbulenceSvg({ width, height, freqX, freqY, octaves, seed }: NoiseSpec
 // Each pass keeps a running sum, adding the sample entering the window and
 // dropping the one leaving it, so the cost does not grow with the radius.
 export function blurWrapX(src: Float32Array, w: number, h: number, r: number): Float32Array {
-  const n = 2 * r + 1;
-  const tmp = new Float32Array(src.length);
-  const wrap = (x: number) => ((x % w) + w) % w;
+  const n = 2 * r + 1
+  const tmp = new Float32Array(src.length)
+  const wrap = (x: number) => ((x % w) + w) % w
   for (let y = 0; y < h; y++) {
-    const row = y * w;
-    let sum = 0;
-    for (let k = -r; k <= r; k++) sum += src[row + wrap(k)];
+    const row = y * w
+    let sum = 0
+    for (let k = -r; k <= r; k++) sum += src[row + wrap(k)]
     for (let x = 0; x < w; x++) {
-      tmp[row + x] = sum / n;
-      sum += src[row + wrap(x + r + 1)] - src[row + wrap(x - r)];
+      tmp[row + x] = sum / n
+      sum += src[row + wrap(x + r + 1)] - src[row + wrap(x - r)]
     }
   }
-  const out = new Float32Array(src.length);
-  const clampY = (y: number) => Math.min(h - 1, Math.max(0, y));
+  const out = new Float32Array(src.length)
+  const clampY = (y: number) => Math.min(h - 1, Math.max(0, y))
   for (let x = 0; x < w; x++) {
-    let sum = 0;
-    for (let k = -r; k <= r; k++) sum += tmp[clampY(k) * w + x];
+    let sum = 0
+    for (let k = -r; k <= r; k++) sum += tmp[clampY(k) * w + x]
     for (let y = 0; y < h; y++) {
-      out[y * w + x] = sum / n;
-      sum += tmp[clampY(y + r + 1) * w + x] - tmp[clampY(y - r) * w + x];
+      out[y * w + x] = sum / n
+      sum += tmp[clampY(y + r + 1) * w + x] - tmp[clampY(y - r) * w + x]
     }
   }
-  return out;
+  return out
 }
 
-const BLUR_RADIUS = 4;
+const BLUR_RADIUS = 4
 
 // Resolves in the browser's next idle period, or after `timeout` ms at the
 // latest so a busy page (an animating storm) still makes progress.
 export function whenIdle(timeout = 100): Promise<void> {
   return new Promise((resolve) => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout });
-    else setTimeout(resolve, 0);
-  });
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout })
+    else setTimeout(resolve, 0)
+  })
 }
 
 // Rows shaped per slice. A 1600 px row is ~1600 shape calls; 48 rows keep a
 // slice to a few ms on a laptop and under ~25 ms with a 4x CPU slowdown.
-const ROWS_PER_SLICE = 48;
+const ROWS_PER_SLICE = 48
 
 // Building a tile is ~0.7 M pixels of blur and shaping: 30-40 ms on a laptop,
 // 150 ms or more on a slow phone, and five tiles back to back blocked the main
@@ -94,122 +94,127 @@ export async function rasteriseNoise(
     cancelled = () => false,
   }: { pause?: () => Promise<void>; cancelled?: () => boolean } = {},
 ): Promise<CanvasImageSource | null> {
-  const img = new Image();
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(turbulenceSvg(spec));
+  const img = new Image()
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(turbulenceSvg(spec))
   try {
-    await img.decode();
+    await img.decode()
   } catch {
-    return null;
+    return null
   }
-  if (cancelled()) return null;
+  if (cancelled()) return null
 
-  const canvas = document.createElement('canvas');
-  canvas.width = spec.width;
-  canvas.height = spec.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  ctx.drawImage(img, 0, 0);
+  const canvas = document.createElement('canvas')
+  canvas.width = spec.width
+  canvas.height = spec.height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return null
+  ctx.drawImage(img, 0, 0)
 
-  const data = ctx.getImageData(0, 0, spec.width, spec.height);
-  const px = data.data;
-  const raw = new Float32Array(spec.width * spec.height);
-  for (let j = 0; j < raw.length; j++) raw[j] = px[j * 4] / 255;
-  await pause();
-  if (cancelled()) return null;
-  const noise = blurWrapX(raw, spec.width, spec.height, BLUR_RADIUS);
+  const data = ctx.getImageData(0, 0, spec.width, spec.height)
+  const px = data.data
+  const raw = new Float32Array(spec.width * spec.height)
+  for (let j = 0; j < raw.length; j++) raw[j] = px[j * 4] / 255
+  await pause()
+  if (cancelled()) return null
+  const noise = blurWrapX(raw, spec.width, spec.height, BLUR_RADIUS)
   for (let y0 = 0; y0 < spec.height; y0 += ROWS_PER_SLICE) {
-    await pause();
-    if (cancelled()) return null;
+    await pause()
+    if (cancelled()) return null
     for (let y = y0; y < Math.min(spec.height, y0 + ROWS_PER_SLICE); y++) {
-      const fy = y / (spec.height - 1);
+      const fy = y / (spec.height - 1)
       for (let x = 0; x < spec.width; x++) {
-        const j = y * spec.width + x;
-        const i = j * 4;
-        const a = spec.shape(noise[j], fy);
-        px[i] = px[i + 1] = px[i + 2] = 255;
-        px[i + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255);
+        const j = y * spec.width + x
+        const i = j * 4
+        const a = spec.shape(noise[j], fy)
+        px[i] = px[i + 1] = px[i + 2] = 255
+        px[i + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255)
       }
     }
   }
-  ctx.putImageData(data, 0, 0);
-  return typeof createImageBitmap === 'function' ? createImageBitmap(canvas) : canvas;
+  ctx.putImageData(data, 0, 0)
+  return typeof createImageBitmap === 'function' ? createImageBitmap(canvas) : canvas
 }
 
-export type TileSet = ReturnType<typeof createTileSet>;
+export type TileSet = ReturnType<typeof createTileSet>
 
 // Tiles build in idle time and can arrive seconds after their layer is
 // already meant to be showing. A layer multiplies its opacity by this factor,
 // which starts at 0 when a tile arrives and rises to 1 over APPEAR_SECONDS, so
 // a late tile fades in instead of snapping in at full strength. A still frame
 // (reduced motion) shows it at once.
-export const APPEAR_SECONDS = 1.5;
-export function stepAppear(appear: number, ready: boolean, dt: number, reducedMotion: boolean): number {
-  if (!ready) return 0;
-  return reducedMotion ? 1 : Math.min(1, appear + dt / APPEAR_SECONDS);
+export const APPEAR_SECONDS = 1.5
+export function stepAppear(
+  appear: number,
+  ready: boolean,
+  dt: number,
+  reducedMotion: boolean,
+): number {
+  if (!ready) return 0
+  return reducedMotion ? 1 : Math.min(1, appear + dt / APPEAR_SECONDS)
 }
 
 // Frees a tile's GPU memory now rather than at garbage collection.
 const closeTile = (t: CanvasImageSource | null) => {
-  if (typeof ImageBitmap !== 'undefined' && t instanceof ImageBitmap) t.close();
-};
+  if (typeof ImageBitmap !== 'undefined' && t instanceof ImageBitmap) t.close()
+}
 
 // The tiles of one layer, built one after another in idle time on the first
 // call to `load()`. Clouds load at once; fog loads only when a scene first
 // needs it, since most visits never show fog. `ready` resolves when every
 // tile exists, so a still frame drawn before then can be redrawn.
 export function createTileSet(specs: NoiseSpec[]) {
-  const tiles: (CanvasImageSource | null)[] = specs.map(() => null);
-  let disposed = false;
-  let started = false;
-  let markReady: () => void = () => {};
-  const ready = new Promise<void>((resolve) => (markReady = resolve));
-  const cancelled = () => disposed;
+  const tiles: (CanvasImageSource | null)[] = specs.map(() => null)
+  let disposed = false
+  let started = false
+  let markReady: () => void = () => {}
+  const ready = new Promise<void>((resolve) => (markReady = resolve))
+  const cancelled = () => disposed
 
   return {
     tiles,
     ready,
     get loaded() {
-      return tiles.every(Boolean);
+      return tiles.every(Boolean)
     },
     load() {
-      if (started) return;
-      started = true;
+      if (started) return
+      started = true
       void (async () => {
         // Waits for idle time before the first tile too, so building never
         // competes with the first paint or the first weather request.
-        await whenIdle();
+        await whenIdle()
         for (let i = 0; i < specs.length && !disposed; i++) {
-          const tile = await rasteriseNoise(specs[i], { cancelled });
-          if (!disposed) tiles[i] = tile;
-          else closeTile(tile);
+          const tile = await rasteriseNoise(specs[i], { cancelled })
+          if (!disposed) tiles[i] = tile
+          else closeTile(tile)
         }
-        if (!disposed) markReady();
-      })();
+        if (!disposed) markReady()
+      })()
     },
     dispose() {
-      disposed = true;
-      tiles.forEach(closeTile);
+      disposed = true
+      tiles.forEach(closeTile)
     },
-  };
+  }
 }
 
 // Maps a value onto a few flat opacity steps. The short ramp at each step edge
 // (`soft`) anti-aliases the boundary instead of leaving a jagged pixel stair.
 export function posterise(v: number, steps: [edge: number, alpha: number][], soft = 0.012): number {
-  let a = 0;
+  let a = 0
   for (const [edge, alpha] of steps) {
-    const t = Math.min(1, Math.max(0, (v - edge) / soft + 0.5));
-    a += (alpha - a) * t;
+    const t = Math.min(1, Math.max(0, (v - edge) / soft + 0.5))
+    a += (alpha - a) * t
   }
-  return a;
+  return a
 }
 
 // A white noise tile recoloured to the current palette, as a repeating
 // pattern. The tint is recomputed only when the colour changes (during a
 // palette cross-fade), never the noise itself.
 export function createTintedPattern() {
-  let canvas: HTMLCanvasElement | null = null;
-  let cached: { source: CanvasImageSource; colour: string; pattern: CanvasPattern } | null = null;
+  let canvas: HTMLCanvasElement | null = null
+  let cached: { source: CanvasImageSource; colour: string; pattern: CanvasPattern } | null = null
 
   return (
     ctx: CanvasRenderingContext2D,
@@ -218,22 +223,22 @@ export function createTintedPattern() {
     h: number,
     colour: string,
   ): CanvasPattern | null => {
-    if (cached && cached.source === source && cached.colour === colour) return cached.pattern;
-    canvas ??= document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const tctx = canvas.getContext('2d');
-    if (!tctx) return null;
-    tctx.drawImage(source, 0, 0);
+    if (cached && cached.source === source && cached.colour === colour) return cached.pattern
+    canvas ??= document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const tctx = canvas.getContext('2d')
+    if (!tctx) return null
+    tctx.drawImage(source, 0, 0)
     // Keep the noise's alpha, replace its colour.
-    tctx.globalCompositeOperation = 'source-in';
-    tctx.fillStyle = colour;
-    tctx.fillRect(0, 0, w, h);
-    const pattern = ctx.createPattern(canvas, 'repeat-x');
-    if (!pattern) return null;
-    cached = { source, colour, pattern };
-    return pattern;
-  };
+    tctx.globalCompositeOperation = 'source-in'
+    tctx.fillStyle = colour
+    tctx.fillRect(0, 0, w, h)
+    const pattern = ctx.createPattern(canvas, 'repeat-x')
+    if (!pattern) return null
+    cached = { source, colour, pattern }
+    return pattern
+  }
 }
 
 // Fills a horizontal band with the tile repeated side by side, shifted by
@@ -249,16 +254,16 @@ export function fillTiled(
   bandH: number,
   viewportW: number,
 ) {
-  pattern.setTransform(new DOMMatrix([1, 0, 0, bandH / tileH, offset, y]));
-  ctx.fillStyle = pattern;
-  ctx.fillRect(0, y, viewportW, bandH);
+  pattern.setTransform(new DOMMatrix([1, 0, 0, bandH / tileH, offset, y]))
+  ctx.fillStyle = pattern
+  ctx.fillRect(0, y, viewportW, bandH)
 }
 
 // Wind direction is where the wind comes from; clouds move the other way.
 // Only the east-west part matters on screen; calm or due north/south drifts east.
 export function driftDirection(windDegree: number): 1 | -1 {
-  return Math.sin((windDegree * Math.PI) / 180) > 0.01 ? -1 : 1;
+  return Math.sin((windDegree * Math.PI) / 180) > 0.01 ? -1 : 1
 }
 
 // px/s for the nearest layer; farther layers multiply by their depth factor.
-export const driftSpeed = (windKph: number) => 4 + windKph * 2.2;
+export const driftSpeed = (windKph: number) => 4 + windKph * 2.2

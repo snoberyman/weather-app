@@ -187,7 +187,9 @@ describe('HeroType city change', () => {
 
   const ghost = (container: HTMLElement) => container.querySelector('.hero-ghost')
   const cityText = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll('.hero-city .glyph')).map((g) => g.textContent).join('')
+    Array.from(container.querySelectorAll('.hero-city .glyph'))
+      .map((g) => g.textContent)
+      .join('')
 
   it('keeps an accessible name equal to the new city through and after the sequence', () => {
     const { rerender, container } = render(
@@ -261,7 +263,9 @@ describe('HeroType temperature', () => {
   })
 
   const tempGlyphs = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll('.hero-temp .glyph')).map((g) => g.textContent).join('')
+    Array.from(container.querySelectorAll('.hero-temp .glyph'))
+      .map((g) => g.textContent)
+      .join('')
 
   it('counts the visible digits while readers get the new value at once', () => {
     const { rerender, container } = render(

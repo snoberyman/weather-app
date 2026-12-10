@@ -21,7 +21,10 @@ export function chartColours(p: Palette): ChartColours {
 
 // Hour labels for a 24-point axis. Every hour is a category, so the tooltip
 // can name it, but only every third is printed to keep the axis legible.
-export const HOUR_CATEGORIES = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`)
+export const HOUR_CATEGORIES = Array.from(
+  { length: 24 },
+  (_, h) => `${String(h).padStart(2, '0')}:00`,
+)
 export const everyThirdHour = (value: string) =>
   HOUR_CATEGORIES.indexOf(value) % 3 === 0 ? value : ''
 

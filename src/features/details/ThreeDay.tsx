@@ -29,7 +29,9 @@ export default function ThreeDay({ forecast, units }: ThreeDayProps) {
             Low {formatTemp(metric ? d.day.mintemp_c : d.day.mintemp_f)}
           </p>
           <p className="mt-3 text-base">{d.day.condition.text}</p>
-          <p className="text-sm text-[var(--ink-soft)]">{d.day.daily_chance_of_rain}% chance of rain</p>
+          <p className="text-sm text-[var(--ink-soft)]">
+            {d.day.daily_chance_of_rain}% chance of rain
+          </p>
         </li>
       ))}
     </ol>

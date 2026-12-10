@@ -1,8 +1,8 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", "Archivo", sans-serif;
+  --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Archivo', sans-serif;
 }
 
 /* Page colours. The scene's sky layer writes --sky-top, --ink and --ink-soft
@@ -48,7 +48,7 @@ body {
    colour with the weather behind it. */
 .hero-type {
   color: var(--ink, #fff);
-  font-family: "Bricolage Grotesque", "Archivo", sans-serif;
+  font-family: 'Bricolage Grotesque', 'Archivo', sans-serif;
   font-weight: 800;
   font-optical-sizing: auto;
   line-height: 0.95;
@@ -63,7 +63,7 @@ body {
 
 .hero-line {
   color: var(--ink-soft, #fff);
-  font-family: "Archivo", sans-serif;
+  font-family: 'Archivo', sans-serif;
   font-size: 1.125rem;
   margin: 0.75rem 0 0;
 }
@@ -160,11 +160,23 @@ body {
   transform: rotate(var(--lean, 0deg));
   text-shadow:
     var(--shadow-x) var(--shadow-y) var(--shadow-blur)
-      color-mix(in srgb, var(--ink, #000) calc(var(--sun) * var(--sun-shadow-alpha, 0) * 100%), transparent),
+      color-mix(
+        in srgb,
+        var(--ink, #000) calc(var(--sun) * var(--sun-shadow-alpha, 0) * 100%),
+        transparent
+      ),
     0 0 0.06em
-      color-mix(in srgb, var(--edge-color, #fff) calc(var(--flash) * var(--edge-alpha, 0) * 100%), transparent),
+      color-mix(
+        in srgb,
+        var(--edge-color, #fff) calc(var(--flash) * var(--edge-alpha, 0) * 100%),
+        transparent
+      ),
     0 0 0.14em
-      color-mix(in srgb, var(--moon-color, #fff) calc(var(--moon) * var(--moon-alpha, 0) * 100%), transparent);
+      color-mix(
+        in srgb,
+        var(--moon-color, #fff) calc(var(--moon) * var(--moon-alpha, 0) * 100%),
+        transparent
+      );
 }
 
 /* Cloud shadows: a second copy of the letter laid exactly over the first,

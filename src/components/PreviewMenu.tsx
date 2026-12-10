@@ -21,7 +21,8 @@ const SCENES: { kind: SceneKind; label: string }[] = [
 // The shared solid surface (src/lib/surface.ts), so the text keeps 4.5:1
 // over every scene, the same as the search input (no frosted glass).
 const SURFACE = 'border border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)]'
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]'
+const FOCUS =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]'
 const PRESSED = 'aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--sky-top,#000)]'
 
 const PreviewMenu = () => {
@@ -107,7 +108,11 @@ const PreviewMenu = () => {
               </button>
             ))}
           </div>
-          <div role="group" aria-label="Time of day" className="flex overflow-hidden rounded-md border border-[var(--ink)]">
+          <div
+            role="group"
+            aria-label="Time of day"
+            className="flex overflow-hidden rounded-md border border-[var(--ink)]"
+          >
             {[
               { day: true, label: 'Day' },
               { day: false, label: 'Night' },
@@ -124,7 +129,11 @@ const PreviewMenu = () => {
             ))}
           </div>
           {preview && (
-            <button type="button" onClick={backToLive} className={`cursor-pointer text-left text-sm font-semibold underline ${FOCUS}`}>
+            <button
+              type="button"
+              onClick={backToLive}
+              className={`cursor-pointer text-left text-sm font-semibold underline ${FOCUS}`}
+            >
               Back to live weather
             </button>
           )}

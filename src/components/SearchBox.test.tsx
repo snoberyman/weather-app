@@ -30,8 +30,7 @@ function setup() {
   return { store, input: screen.getByRole('combobox') }
 }
 
-const type = (input: HTMLElement, value: string) =>
-  fireEvent.change(input, { target: { value } })
+const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } })
 const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
 beforeEach(() => {

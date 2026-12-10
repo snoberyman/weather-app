@@ -58,7 +58,8 @@ describe('lightning layer', () => {
     expect(times.length).toBeGreaterThan(2)
     // A sequence is a strike and any re-strikes that follow it within a second.
     const starts = times.filter((t, i) => i === 0 || t - times[i - 1] > 1)
-    for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(4)
+    for (let i = 1; i < starts.length; i++)
+      expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(4)
   })
 
   it('never strikes outside a storm', () => {
@@ -81,12 +82,14 @@ describe('createBolt', () => {
 
   it('stays near the straight line and grows branches off the trunk', () => {
     const bolt = createBolt(400, 0, 400, 500, seeded(11))
-    for (let i = 0; i < bolt.trunk.length; i += 2) expect(Math.abs(bolt.trunk[i] - 400)).toBeLessThan(150)
+    for (let i = 0; i < bolt.trunk.length; i += 2)
+      expect(Math.abs(bolt.trunk[i] - 400)).toBeLessThan(150)
     expect(bolt.branches.length).toBeGreaterThan(0)
     for (const b of bolt.branches) {
       // Every branch starts on a trunk vertex.
       const starts = []
-      for (let i = 0; i < bolt.trunk.length; i += 2) starts.push(`${bolt.trunk[i]},${bolt.trunk[i + 1]}`)
+      for (let i = 0; i < bolt.trunk.length; i += 2)
+        starts.push(`${bolt.trunk[i]},${bolt.trunk[i + 1]}`)
       expect(starts).toContain(`${b[0]},${b[1]}`)
     }
   })

@@ -55,7 +55,15 @@ describe('blurWrapX', () => {
 })
 
 describe('createTileSet', () => {
-  const spec = { width: 4, height: 4, freqX: 0.01, freqY: 0.01, octaves: 1, seed: 1, shape: () => 1 }
+  const spec = {
+    width: 4,
+    height: 4,
+    freqX: 0.01,
+    freqY: 0.01,
+    octaves: 1,
+    seed: 1,
+    shape: () => 1,
+  }
   let idle: (() => void)[] = []
   let decodes = 0
   const flushIdle = async () => {

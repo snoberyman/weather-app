@@ -1,7 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { contrastRatio, mix } from './color'
 import { easeLevels, ZERO_LEVELS } from './levels'
-import { FOG_MAX_ALPHA, FOG_TEXT_ALPHA, PALETTE_FADE_S, createPaletteFade, paletteFor } from './palettes'
+import {
+  FOG_MAX_ALPHA,
+  FOG_TEXT_ALPHA,
+  PALETTE_FADE_S,
+  createPaletteFade,
+  paletteFor,
+} from './palettes'
 
 // Fog left over the text once another scene's palette has fully faded in:
 // the fog level eases out with the engine's own easing.

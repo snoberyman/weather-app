@@ -11,27 +11,27 @@
 // fog covers both the text and what is behind it. src/lib/surface.test.ts
 // also holds ink and inkSoft to 4.5:1 on the interface surface made from
 // each sky.
-import { mix } from './color';
-import type { SceneKind } from './types';
+import { mix } from './color'
+import type { SceneKind } from './types'
 
 export interface Palette {
-  skyTop: string;
-  skyBottom: string;
-  ink: string;
-  inkSoft: string;
-  mist: string;
-  cloud: string;
+  skyTop: string
+  skyBottom: string
+  ink: string
+  inkSoft: string
+  mist: string
+  cloud: string
 }
 
 // The most opaque the fog layers may get, combined, over open sky.
-export const FOG_MAX_ALPHA = 0.55;
+export const FOG_MAX_ALPHA = 0.55
 
 // Fog drifts in front of the letters on the front canvas, so it fogs the text
 // as much as the sky behind it, and both converge on the mist colour. No
 // palette could keep text readable at FOG_MAX_ALPHA and still show fog over
 // a pale sky, so the fog layer thins itself over the hero letters and the
 // supporting line to this alpha. The palette tests check text contrast here.
-export const FOG_TEXT_ALPHA = 0.2;
+export const FOG_TEXT_ALPHA = 0.2
 
 const DAY: Record<SceneKind, Palette> = {
   clear: {
@@ -90,7 +90,7 @@ const DAY: Record<SceneKind, Palette> = {
     mist: '#8a7fa0',
     cloud: '#5c5176',
   },
-};
+}
 
 const NIGHT: Record<SceneKind, Palette> = {
   clear: {
@@ -149,26 +149,26 @@ const NIGHT: Record<SceneKind, Palette> = {
     mist: '#6a5372',
     cloud: '#432a4e',
   },
-};
-
-export function paletteFor(kind: SceneKind, isDay: boolean): Palette {
-  return (isDay ? DAY : NIGHT)[kind];
 }
 
-export const PALETTE_FADE_S = 1.8;
+export function paletteFor(kind: SceneKind, isDay: boolean): Palette {
+  return (isDay ? DAY : NIGHT)[kind]
+}
+
+export const PALETTE_FADE_S = 1.8
 
 const mixPalette = (a: Palette, b: Palette, t: number): Palette => {
-  const out = { ...a };
-  for (const k of Object.keys(a) as (keyof Palette)[]) out[k] = mix(a[k], b[k], t);
-  return out;
-};
+  const out = { ...a }
+  for (const k of Object.keys(a) as (keyof Palette)[]) out[k] = mix(a[k], b[k], t)
+  return out
+}
 
 // Smoothstep: the blend starts and ends gently, so a scene change never
 // visibly lurches at either end.
-const ease = (t: number) => t * t * (3 - 2 * t);
+const ease = (t: number) => t * t * (3 - 2 * t)
 
 export interface PaletteFade {
-  update(dt: number, kind: SceneKind, isDay: boolean, reducedMotion: boolean): Palette;
+  update(dt: number, kind: SceneKind, isDay: boolean, reducedMotion: boolean): Palette
 }
 
 // Tracks the palette on screen as scenes change. A new scene starts a fresh
@@ -176,29 +176,29 @@ export interface PaletteFade {
 // snap. Every layer keeps its own fade; they all see the same inputs and
 // timing, so sky, clouds and fog change colour together.
 export function createPaletteFade(): PaletteFade {
-  let from: Palette | null = null;
-  let to: Palette | null = null;
-  let current: Palette | null = null;
-  let elapsed = 0;
+  let from: Palette | null = null
+  let to: Palette | null = null
+  let current: Palette | null = null
+  let elapsed = 0
 
   return {
     update(dt, kind, isDay, reducedMotion) {
-      const target = paletteFor(kind, isDay);
+      const target = paletteFor(kind, isDay)
       if (!current || reducedMotion) {
-        from = to = current = target;
-        return current;
+        from = to = current = target
+        return current
       }
       if (target !== to) {
-        from = current;
-        to = target;
-        elapsed = 0;
+        from = current
+        to = target
+        elapsed = 0
       }
       if (current !== to) {
-        elapsed += dt;
-        const t = Math.min(1, elapsed / PALETTE_FADE_S);
-        current = t >= 1 ? to : mixPalette(from!, to, ease(t));
+        elapsed += dt
+        const t = Math.min(1, elapsed / PALETTE_FADE_S)
+        current = t >= 1 ? to : mixPalette(from!, to, ease(t))
       }
-      return current;
+      return current
     },
-  };
+  }
 }

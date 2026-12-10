@@ -74,7 +74,8 @@ describe('stepBead', () => {
   it('follows a letter that widens below', () => {
     // A step: 10 wide at rows 50–54, 14 wide (reaching x = 46) at rows 55–59.
     const alpha = new Uint8ClampedArray(100 * 100)
-    for (let y = 50; y < 60; y++) for (let x = y < 55 ? 50 : 46; x < 60; x++) alpha[y * 100 + x] = 255
+    for (let y = 50; y < 60; y++)
+      for (let x = y < 55 ? 50 : 46; x < 60; x++) alpha[y * 100 + x] = 255
     const mask = maskFromAlpha(alpha, 100, 100, 1)
     const b = makeBead({ x: 49.5, y: 51, inward: 1, floor: 100 })
     for (let i = 0; i < 2000 && b.y < 57; i++) stepBead(b, 1 / 60, mask)

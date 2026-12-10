@@ -9,7 +9,15 @@ const ctx = (kind: SceneKind): LayerContext => ({
   width: 100,
   height: 100,
   time: 0,
-  params: { kind, intensity: 'moderate', precip: 'none', isDay: true, windKph: 0, windDegree: 0, sunProgress: null },
+  params: {
+    kind,
+    intensity: 'moderate',
+    precip: 'none',
+    isDay: true,
+    windKph: 0,
+    windDegree: 0,
+    sunProgress: null,
+  },
   levels: ZERO_LEVELS,
   mask: null,
   budget: 0,
@@ -28,7 +36,9 @@ describe('sky layer ink', () => {
     const inkWrites = set.mock.calls.filter(([name]) => name === '--ink').length
     expect(inkWrites).toBeGreaterThan(5)
     expect(inkWrites).toBeLessThanOrEqual(Math.ceil(2 / INK_STEP_S) + 1)
-    expect(document.documentElement.style.getPropertyValue('--ink')).toBe(paletteFor('storm', true).ink)
+    expect(document.documentElement.style.getPropertyValue('--ink')).toBe(
+      paletteFor('storm', true).ink,
+    )
     sky.clear?.()
   })
 })

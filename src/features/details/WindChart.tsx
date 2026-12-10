@@ -51,7 +51,10 @@ export default function WindChart({ forecast, units, colours: c, reducedMotion }
       },
       tooltip: {
         ...base.tooltip,
-        x: { formatter: (_v: number, o?: { dataPointIndex: number }) => HOUR_CATEGORIES[o?.dataPointIndex ?? 0] },
+        x: {
+          formatter: (_v: number, o?: { dataPointIndex: number }) =>
+            HOUR_CATEGORIES[o?.dataPointIndex ?? 0],
+        },
         y: { formatter: (v: number) => `${Math.round(v)} ${unit}` },
       },
     }
