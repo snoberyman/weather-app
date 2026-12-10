@@ -24,7 +24,7 @@
 - Copy is sentence case, plain verbs, no apologies. Fixed strings:
   - Not found: `We couldn't find "<query>". Check the spelling or try a nearby city.`
   - Network: `Couldn't reach the weather service. Check your connection and try again.` with a `Try again` button.
-  - Footer privacy line: `Your starting city is estimated from your connection. Nothing is stored.`
+  - Footer privacy line: `Your starting city is estimated from your connection and isn't saved.`
 - Work happens on branch `feat/living-type-redesign`; it merges only when everything is done.
 
 ## Review Focus
