@@ -26,3 +26,9 @@ dist-ssr
 
 # Local Netlify folder
 .netlify
+
+# Brainstorm mockups
+.superpowers
+
+# Playwright MCP session output
+.playwright-mcp/
