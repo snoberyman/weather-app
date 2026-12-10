@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { blurWrapX, createTileSet, driftDirection, driftSpeed, posterise } from './noise'
+import {
+  blurWrapX,
+  createTileSet,
+  createTintedPattern,
+  driftDirection,
+  driftSpeed,
+  posterise,
+  RETINT_MS,
+} from './noise'
 
 describe('posterise', () => {
   const steps: [number, number][] = [
@@ -115,5 +123,61 @@ describe('createTileSet', () => {
     set.dispose()
     await flushIdle()
     expect(decodes).toBe(0)
+  })
+})
+
+describe('createTintedPattern', () => {
+  // jsdom has no 2D canvas; a stub context counts how often the tile is re-tinted.
+  let fills: string[]
+  let ctx: CanvasRenderingContext2D
+  beforeEach(() => {
+    fills = []
+    const tctx = {
+      globalCompositeOperation: 'source-over',
+      fillStyle: '',
+      drawImage: () => {},
+      fillRect() {
+        fills.push(this.fillStyle)
+      },
+    }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      tctx as unknown as CanvasRenderingContext2D,
+    )
+    ctx = { createPattern: () => ({}) as CanvasPattern } as unknown as CanvasRenderingContext2D
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('re-tints at most every RETINT_MS while the colour keeps changing', () => {
+    let t = 0
+    const tint = createTintedPattern(() => t)
+    const tile = {} as CanvasImageSource
+    tint(ctx, tile, 10, 10, '#000001')
+    for (let f = 1; f <= 6; f++) {
+      t = f * 16 // one frame at 60 fps, a new colour each frame
+      tint(ctx, tile, 10, 10, `#00000${f + 1}`)
+    }
+    expect(fills).toEqual(['#000001']) // 96 ms: still inside the window
+    t = RETINT_MS + 1
+    tint(ctx, tile, 10, 10, '#000009')
+    expect(fills).toEqual(['#000001', '#000009'])
+  })
+
+  it('always lands the final colour once the fade stops', () => {
+    let t = 0
+    const tint = createTintedPattern(() => t)
+    const tile = {} as CanvasImageSource
+    tint(ctx, tile, 10, 10, '#000001')
+    t = 10
+    tint(ctx, tile, 10, 10, '#00000f') // final colour, throttled
+    t = 200
+    tint(ctx, tile, 10, 10, '#00000f') // same colour on a later frame
+    expect(fills.at(-1)).toBe('#00000f')
+  })
+
+  it('re-tints at once for a new tile', () => {
+    const tint = createTintedPattern(() => 0)
+    tint(ctx, {} as CanvasImageSource, 10, 10, '#000001')
+    tint(ctx, {} as CanvasImageSource, 10, 10, '#000002')
+    expect(fills).toEqual(['#000001', '#000002'])
   })
 })

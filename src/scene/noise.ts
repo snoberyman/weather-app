@@ -210,11 +210,25 @@ export function posterise(v: number, steps: [edge: number, alpha: number][], sof
 }
 
 // A white noise tile recoloured to the current palette, as a repeating
-// pattern. The tint is recomputed only when the colour changes (during a
-// palette cross-fade), never the noise itself.
-export function createTintedPattern() {
+// pattern. The tint is recomputed only when the colour changes, never the
+// noise itself.
+//
+// During a palette cross-fade (1.8 s on load and on every city change) the
+// colour changes every frame, and re-tinting means a full tile composite plus
+// a new pattern for every cloud and fog band. On a phone that stuttered the
+// first seconds of each transition, so while the colour is moving the tint is
+// refreshed at most every RETINT_MS. Soft clouds show no visible steps at
+// ten updates a second, and the final colour always lands once the fade stops.
+export const RETINT_MS = 100
+
+export function createTintedPattern(now: () => number = () => performance.now()) {
   let canvas: HTMLCanvasElement | null = null
-  let cached: { source: CanvasImageSource; colour: string; pattern: CanvasPattern } | null = null
+  let cached: {
+    source: CanvasImageSource
+    colour: string
+    pattern: CanvasPattern
+    at: number
+  } | null = null
 
   return (
     ctx: CanvasRenderingContext2D,
@@ -223,20 +237,28 @@ export function createTintedPattern() {
     h: number,
     colour: string,
   ): CanvasPattern | null => {
-    if (cached && cached.source === source && cached.colour === colour) return cached.pattern
+    if (cached && cached.source === source) {
+      if (cached.colour === colour) return cached.pattern
+      if (now() - cached.at < RETINT_MS) return cached.pattern
+    }
     canvas ??= document.createElement('canvas')
-    canvas.width = w
-    canvas.height = h
+    // Resizing a canvas reallocates it; only do so when the tile size changes.
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
     const tctx = canvas.getContext('2d')
     if (!tctx) return null
+    tctx.globalCompositeOperation = 'copy'
     tctx.drawImage(source, 0, 0)
     // Keep the noise's alpha, replace its colour.
     tctx.globalCompositeOperation = 'source-in'
     tctx.fillStyle = colour
     tctx.fillRect(0, 0, w, h)
+    tctx.globalCompositeOperation = 'source-over'
     const pattern = ctx.createPattern(canvas, 'repeat-x')
     if (!pattern) return null
-    cached = { source, colour, pattern }
+    cached = { source, colour, pattern, at: now() }
     return pattern
   }
 }
