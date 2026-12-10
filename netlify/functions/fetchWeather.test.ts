@@ -59,6 +59,19 @@ describe('handler', () => {
     expect(JSON.parse(res.body).error).toBe('No matching location found.');
     expect(get).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['{"query": "Par', 'null', '"Paris"'])(
+    'rejects the malformed body %s with a 400 and a fixed message',
+    async (body) => {
+      const res = (await handler(
+        { httpMethod: 'POST', headers: {}, body } as unknown as HandlerEvent,
+        {} as HandlerContext,
+      )) as { statusCode: number; body: string };
+      expect(res.statusCode).toBe(400);
+      expect(JSON.parse(res.body)).toEqual({ error: 'Invalid request body.' });
+      expect(get).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('corsHeaders', () => {

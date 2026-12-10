@@ -10,6 +10,23 @@ export function resolveQuery(query: unknown, ip: string | undefined): string {
   return typed || ip || FALLBACK_CITY;
 }
 
+const INVALID_BODY = 'Invalid request body.';
+
+// The query from a JSON body like { "query": "Paris" }. No body is a first
+// load. Anything else that is not a JSON object is the caller's mistake, so it
+// gets a 400 with a fixed message (INVALID_BODY): JSON.parse's own error text
+// describes our parser, not the request, and has no place in a response.
+function parseQuery(body: string | null): { query: unknown } | null {
+  if (!body) return { query: undefined };
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    return { query: (parsed as { query?: unknown }).query };
+  } catch {
+    return null;
+  }
+}
+
 const forecast = (q: string) =>
   axios.get(`${process.env.WEATHER_URL}/forecast.json`, {
     params: { key: process.env.WEATHER_API_KEY, q, days: 3, aqi: 'no', alerts: 'no' },
@@ -22,8 +39,13 @@ export const handler: Handler = async (event) => {
     return { statusCode: 200, headers, body: '' };
   }
 
+  const parsed = parseQuery(event.body);
+  if (!parsed) {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: INVALID_BODY }) };
+  }
+  const { query } = parsed;
+
   try {
-    const { query } = event.body ? JSON.parse(event.body) : { query: undefined };
     const typed = typeof query === 'string' && query.trim() !== '';
     const q = resolveQuery(query, event.headers['x-nf-client-connection-ip']);
 
