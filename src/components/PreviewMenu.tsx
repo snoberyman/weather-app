@@ -1,7 +1,8 @@
 // "Preview other weather": a disclosure menu in the bottom-right corner of
 // the first screen that lets a visitor play any of the seven scenes (day or
-// night) over the current city. It only sets the store's preview; the hero text and details keep the
-// real data, and the engine eases between scenes like any other param change.
+// night) over the current city. It only sets the store's preview; the hero
+// text and details keep the real data, and the engine eases between scenes
+// like any other param change.
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../app/store'
 import { clearPreview, setPreview } from '../app/weatherSlice'
