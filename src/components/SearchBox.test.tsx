@@ -131,4 +131,26 @@ describe('SearchBox', () => {
     expect(searchCities).toHaveBeenCalledTimes(1)
     expect(searchCities.mock.calls[0][0]).toBe('Oslo2')
   })
+
+  it('ignores a suggestions answer that arrives after a pick', async () => {
+    fetchWeatherData.mockResolvedValue({} as never)
+    const { input } = setup()
+    type(input, 'van')
+    await tick(300)
+    // The next query's answer is held back until after the pick.
+    let answer!: (rows: typeof VAN) => void
+    let signal: AbortSignal | undefined
+    searchCities.mockImplementationOnce((_q, s) => {
+      signal = s
+      return new Promise((resolve) => (answer = resolve))
+    })
+    type(input, 'vanc')
+    await tick(300)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(signal?.aborted).toBe(true)
+    await act(async () => answer(VAN))
+    expect(screen.queryByRole('option')).toBeNull()
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+  })
 })

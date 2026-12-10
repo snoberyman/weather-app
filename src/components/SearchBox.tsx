@@ -23,6 +23,8 @@ const SearchBox = () => {
   const listId = useId()
   // Set when a pick fills the input, so the new text does not trigger a search.
   const skipSearch = useRef(false)
+  // The suggestions request in flight, so a pick can cancel it.
+  const request = useRef<AbortController | null>(null)
   const debounced = useDebouncedValue(text.trim(), DEBOUNCE_MS)
 
   useEffect(() => {
@@ -36,10 +38,13 @@ const SearchBox = () => {
       return
     }
     // A newer query aborts the previous request so a slow, stale answer can
-    // never overwrite the suggestions for what is typed now.
+    // never overwrite the suggestions for what is typed now. The aborted check
+    // also covers a request cancelled after its answer was already on the way.
     const controller = new AbortController()
+    request.current = controller
     searchCities(debounced, controller.signal)
       .then((rows) => {
+        if (controller.signal.aborted) return
         setSuggestions(rows)
         setActive(-1)
         setOpen(rows.length > 0)
@@ -54,6 +59,9 @@ const SearchBox = () => {
   const optionId = (i: number) => `${listId}-opt-${i}`
 
   function pick(city: CitySuggestion) {
+    // A query typed just before the pick may still be loading; its answer
+    // would reopen the list over the chosen city.
+    request.current?.abort()
     skipSearch.current = true
     setText(city.name)
     setOpen(false)
@@ -75,6 +83,8 @@ const SearchBox = () => {
       if (open && active >= 0) return pick(suggestions[active])
       const query = text.trim()
       if (!query) return
+      // Same as a pick: the list must stay closed once a search is sent.
+      request.current?.abort()
       setOpen(false)
       dispatch(loadWeather(query))
     } else if (e.key === 'Escape') {
