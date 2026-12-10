@@ -4,7 +4,7 @@
 // the hero, and runs the city-change sequence between them.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { selectHero, selectSceneParams } from "./app/selectors";
+import { selectHero, selectSceneParams, type HeroText } from "./app/selectors";
 import { useAppDispatch, useAppSelector } from "./app/store";
 import { loadWeather, setPreview } from "./app/weatherSlice";
 import { paletteFor } from "./scene/palettes";
@@ -19,12 +19,10 @@ import type { SceneEngine } from "./scene/engine";
 import { useCityTransition } from "./hooks/useCityTransition";
 import { useReducedMotion } from "./hooks/useReducedMotion";
 
-type Hero = { city: string; temp: string; tempValue: number | null; line: string };
-
 // Development aid for checking mask alignment without searching:
 // `?debug=mask&city=São Paulo&temp=−12°` replaces the hero text (shown as
 // given, without counting).
-function debugHero(hero: Hero | null): Hero | null {
+function debugHero(hero: HeroText | null): HeroText | null {
   if (!import.meta.env.DEV) return hero;
   const q = new URLSearchParams(window.location.search);
   if (q.get("debug") !== "mask" || (!q.has("city") && !q.has("temp"))) return hero;

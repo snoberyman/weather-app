@@ -20,28 +20,22 @@
 // the next step picks them up.
 import { useEffect, useRef, useState } from "react";
 import { CLEAR_MS, CROSSFADE_MS, SWAP_MS, createSequencer, wait } from "../lib/sequencer";
+import type { HeroText } from "../app/selectors";
 import type { SceneEngine } from "../scene/engine";
 import type { SceneParams } from "../scene/types";
 
-export interface TransitionHero {
-  city: string;
-  temp: string;
-  tempValue: number | null;
-  line: string;
-}
-
-export interface CityTransition<H extends TransitionHero> {
-  hero: H | null;
+export interface CityTransition {
+  hero: HeroText | null;
   label: string;
   params: SceneParams | null;
 }
 
-export function useCityTransition<H extends TransitionHero>(
+export function useCityTransition(
   engine: Pick<SceneEngine, "clearWeather"> | null,
-  hero: H | null,
+  hero: HeroText | null,
   params: SceneParams | null,
   reducedMotion: boolean,
-): CityTransition<H> {
+): CityTransition {
   const [shownHero, setShownHero] = useState(hero);
   const [shownParams, setShownParams] = useState(params);
   const [label, setLabel] = useState(hero?.city ?? "");

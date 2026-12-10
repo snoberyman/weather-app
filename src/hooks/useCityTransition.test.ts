@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { useCityTransition, type TransitionHero } from './useCityTransition'
+import { useCityTransition } from './useCityTransition'
+import type { HeroText } from '../app/selectors'
 import type { SceneParams } from '../scene/types'
 
-const hero = (city: string, tempValue = 10): TransitionHero => ({
+const hero = (city: string, tempValue = 10): HeroText => ({
   city,
   temp: `${tempValue}°`,
   tempValue,
@@ -26,7 +27,7 @@ function fakeEngine() {
   }
 }
 
-type Props = { h: TransitionHero | null; p: SceneParams | null; reduced?: boolean }
+type Props = { h: HeroText | null; p: SceneParams | null; reduced?: boolean }
 
 function setup(engine = fakeEngine()) {
   const seen: { city?: string; kind?: string }[] = []

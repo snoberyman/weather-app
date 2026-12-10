@@ -53,16 +53,17 @@ export const selectSceneParams: (s: RootState) => SceneParams | null =
     },
   );
 
-export const selectHero: (
-  s: RootState,
-) => {
+// The hero's text: the city, the temperature and the supporting line.
+export interface HeroText {
   city: string;
   temp: string;
   // The same temperature as a whole number in the chosen unit, which the
   // hero counts from and to when the city or the unit changes.
   tempValue: number | null;
   line: string;
-} | null = createSelector(
+}
+
+export const selectHero: (s: RootState) => HeroText | null = createSelector(
   [(s: RootState) => s.weather.data, (s: RootState) => s.weather.units],
   (data, units) => {
     if (!data) return null;
