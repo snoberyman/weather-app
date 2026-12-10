@@ -107,6 +107,7 @@ src/
   services/            Client calls to the Netlify Functions
 netlify/functions/     fetchWeather (WeatherAPI proxy, IP lookup, CORS),
                        searchCities (city suggestions), shared HTTP helpers
+netlify/tests/         Function tests (kept out of functions/, which Netlify deploys whole)
 ```
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Redux Toolkit, ApexCharts for the details charts, and Netlify Functions. Tests use Vitest and Testing Library.
