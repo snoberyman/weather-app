@@ -2,6 +2,8 @@
 
 Live Weather shows the weather for a city as huge type. There is no weather card. The city name and temperature fill the first screen, and the real conditions act on the letters: snow settles on them, rain splashes off them, fog drifts across their lower half, and wind makes them lean. The sky, clouds and particles behind them come from live WeatherAPI data for the city, day or night. The site opens on the visitor's own city, estimated from their connection with no permission prompt. Below the first screen are the next 24 hours, a three-day forecast, and wind and rain charts.
 
+<!-- Hero recording goes here once captured: ![Live Weather: the city name under falling snow](docs/media/hero.gif) -->
+
 [Live site](https://live-weather-api-calls.netlify.app/). The link shows the site as currently deployed. The redesign described here lives on the `feat/living-type-redesign` branch until it merges.
 
 ## How the weather acts on the type
@@ -34,7 +36,7 @@ A "Preview other weather" menu in the bottom corner plays any of the seven scene
 
 ### Measured results
 
-These were measured in Chromium through `netlify dev` with real WeatherAPI data, at 4x CPU throttling, in a 375x812 phone viewport and a 1440x900 laptop viewport.
+These were measured on a dev build in headless Chromium, through `netlify dev` with real WeatherAPI data, at 4x CPU throttling, in a 375x812 phone viewport and a 1440x900 laptop viewport.
 
 - Every one of the seven scenes, day and night, at heavy intensity, ran for 10 seconds at the top quality tier with no tier drops.
 - After the 2-second ease-in, the lowest per-second frame rate was 75.5 fps. No second fell below 45 fps. Median frame rates were 106 to 165 fps. This headless Chromium does not cap at 60 Hz, so the numbers show headroom.
@@ -60,10 +62,10 @@ WEATHER_API_KEY=<your WeatherAPI key>
 WEATHER_URL=<the WeatherAPI base URL, for example https://api.weatherapi.com/v1>
 ```
 
-The key is only read by the Netlify Functions, so it never reaches the browser. Start the site and the functions together with the Netlify CLI:
+The key is only read by the Netlify Functions, so it never reaches the browser. Start the site and the functions together with the Netlify CLI (`npx` runs it without a global install; or install it once with `npm i -g netlify-cli` and run `netlify dev`):
 
 ```sh
-netlify dev
+npx netlify dev
 ```
 
 Run the tests, the build and the linter:
