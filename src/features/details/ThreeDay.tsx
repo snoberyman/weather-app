@@ -23,10 +23,10 @@ export default function ThreeDay({ forecast, units }: ThreeDayProps) {
           <h3 className="text-base font-semibold">{dayLabel(d.date, i)}</h3>
           <p className="mt-1 font-display text-5xl font-extrabold leading-none">
             <span className="sr-only">High </span>
-            {formatTemp(metric ? d.day.maxtemp_c : d.day.maxtemp_f, units)}
+            {formatTemp(metric ? d.day.maxtemp_c : d.day.maxtemp_f)}
           </p>
           <p className="mt-2 text-base">
-            Low {formatTemp(metric ? d.day.mintemp_c : d.day.mintemp_f, units)}
+            Low {formatTemp(metric ? d.day.mintemp_c : d.day.mintemp_f)}
           </p>
           <p className="mt-3 text-base">{d.day.condition.text}</p>
           <p className="text-sm text-[var(--ink-soft)]">{d.day.daily_chance_of_rain}% chance of rain</p>

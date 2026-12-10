@@ -68,10 +68,7 @@ export const selectHero: (
     if (!data) return null;
     const { current, location } = data;
     const metric = units === "metric";
-    const feels = formatTemp(
-      metric ? current.feelslike_c : current.feelslike_f,
-      units,
-    );
+    const feels = formatTemp(metric ? current.feelslike_c : current.feelslike_f);
     const wind = formatWind(
       current.wind_kph,
       current.wind_mph,
@@ -81,7 +78,7 @@ export const selectHero: (
     const value = metric ? current.temp_c : current.temp_f;
     return {
       city: cityName(location.name),
-      temp: formatTemp(value, units),
+      temp: formatTemp(value),
       tempValue: value === null ? null : Math.round(value),
       line: `${current.condition.text}, feels like ${feels}. Wind ${wind}`,
     };

@@ -3,16 +3,16 @@ import { cityName, formatTemp, formatWind } from './format';
 
 describe('formatTemp', () => {
   it('uses a real minus sign (U+2212) for negatives', () => {
-    expect(formatTemp(-12, 'metric')).toBe('−12°');
+    expect(formatTemp(-12)).toBe('−12°');
   });
   it('shows a dash when there is no value', () => {
-    expect(formatTemp(null, 'metric')).toBe('—');
+    expect(formatTemp(null)).toBe('—');
   });
-  it('formats the value it is given for imperial', () => {
-    expect(formatTemp(104, 'imperial')).toBe('104°');
+  it('formats the value it is given, whatever the unit', () => {
+    expect(formatTemp(104)).toBe('104°');
   });
   it('rounds to whole degrees', () => {
-    expect(formatTemp(8.6, 'metric')).toBe('9°');
+    expect(formatTemp(8.6)).toBe('9°');
   });
 });
 

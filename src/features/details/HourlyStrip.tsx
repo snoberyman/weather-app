@@ -35,7 +35,7 @@ export default function HourlyStrip({ forecast, localtime, units }: HourlyStripP
               {i === 0 ? 'Now' : h.time.slice(11, 16)}
             </span>
             <span className="font-display text-3xl font-bold">
-              {formatTemp(units === 'metric' ? h.temp_c : h.temp_f, units)}
+              {formatTemp(units === 'metric' ? h.temp_c : h.temp_f)}
             </span>
             <span className="text-xs leading-snug text-[var(--ink-soft)]">{h.condition.text}</span>
           </li>
