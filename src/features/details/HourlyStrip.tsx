@@ -18,8 +18,10 @@ export default function HourlyStrip({ forecast, localtime, units }: HourlyStripP
   const hours = nextHours(forecast, localtime, 24)
   return (
     <div
+      // Named apart from its "Next 24 hours" section: two regions with one
+      // name are indistinguishable in a screen reader's landmark list.
       role="region"
-      aria-label="Next 24 hours"
+      aria-label="Hourly forecast, scrolls sideways"
       tabIndex={0}
       className="-mx-1 overflow-x-auto px-1 pb-3 [scrollbar-color:var(--ink-soft)_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
     >
