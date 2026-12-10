@@ -1,9 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import { maskFromAlpha, type TextMask } from '../textMask'
+import { maskFromAlpha, type Glyph, type TextMask } from '../textMask'
 import { ZERO_LEVELS } from '../levels'
 import type { LayerContext } from '../engine'
 import type { SceneParams } from '../types'
-import { MELT_SECONDS, MELT_THRESHOLD, createSnowLayer, makeFlake, pileAlpha, stepFlake } from './snow'
+import {
+  MELT_SECONDS,
+  MELT_THRESHOLD,
+  PILE_FADE_SECONDS,
+  createSnowLayer,
+  makeFlake,
+  pileAlpha,
+  stepFlake,
+} from './snow'
 
 // 100×100 one-pixel cells with a solid 10×10 block at (50, 50).
 function blockMask() {
@@ -13,10 +21,23 @@ function blockMask() {
 }
 
 // A slab across the whole width, so every near flake eventually lands on it.
-function slabMask() {
+// `glyphs` are the letters the slab stands for.
+function slabMask(glyphs: Glyph[] = []) {
   const alpha = new Uint8ClampedArray(300 * 200)
   for (let y = 150; y < 160; y++) for (let x = 0; x < 300; x++) alpha[y * 300 + x] = 255
-  return maskFromAlpha(alpha, 300, 200, 1)
+  return maskFromAlpha(alpha, 300, 200, 1, { glyphs })
+}
+
+// The slab as two letters side by side.
+const LEFT: Glyph = { text: 'A', x: 0, y: 150, width: 150, height: 10 }
+const RIGHT: Glyph = { text: 'B', x: 150, y: 150, width: 150, height: 10 }
+
+// Snow-marked cells above the slab, as viewport points.
+function marked(mask: TextMask, fromX = 0, toX = 300) {
+  const cells: [number, number][] = []
+  for (let y = 100; y < 150; y++)
+    for (let x = fromX; x < toX; x++) if (mask.isSolid(x + 0.5, y + 0.5)) cells.push([x + 0.5, y + 0.5])
+  return cells
 }
 
 const SNOW: SceneParams = {
@@ -123,14 +144,68 @@ describe('snow layer settle and melt cycle', () => {
     expect(layer.melting).toBe(true)
   })
 
-  it('drops the pile when the mask is rebuilt', () => {
+})
+
+describe('snow layer when the mask is rebuilt', () => {
+  // Settles snow on both letters, then stops the flakes (level 0 would start
+  // a melt, so the clock is simply not advanced: dt 0).
+  function settledOn(mask: TextMask, count = 40) {
     const layer = createSnowLayer()
-    const first = slabMask()
-    for (let i = 0; i < 5000 && layer.settled < 5; i++) layer.update(1 / 30, ctx(first, 2))
-    expect(layer.settled).toBeGreaterThanOrEqual(5)
-    layer.update(0, ctx(slabMask(), 2))
+    for (let i = 0; i < 5000 && layer.settled < count; i++) layer.update(1 / 30, ctx(mask, 2))
+    expect(marked(mask, 0, 150).length).toBeGreaterThan(0)
+    expect(marked(mask, 150, 300).length).toBeGreaterThan(0)
+    return layer
+  }
+
+  it('keeps the pile, and re-marks it, when the letters stay where they were', () => {
+    const first = slabMask([LEFT, RIGHT])
+    const layer = settledOn(first)
+    const settled = layer.settled
+    const cells = marked(first)
+
+    // E.g. a resize that moved nothing, or the °C/°F toggle with the city unchanged.
+    const second = slabMask([{ ...LEFT, x: 0.4 }, { ...RIGHT }])
+    layer.update(0, ctx(second, 2))
+    expect(layer.settled).toBe(settled)
+    expect(layer.melting).toBe(false)
+    expect(layer.fading).toBe(0)
+    expect(cells.every(([x, y]) => second.isSolid(x, y))).toBe(true)
+  })
+
+  it('fades the snow off letters that moved over about half a second', () => {
+    const first = slabMask([LEFT, RIGHT])
+    const layer = settledOn(first)
+    const settled = layer.settled
+    const leftCells = marked(first, 0, 150)
+
+    const second = slabMask([LEFT, { ...RIGHT, text: 'C' }])
+    layer.update(0, ctx(second, 2))
+    // The unchanged letter keeps its snow; the other's is no longer solid.
+    expect(layer.settled).toBeGreaterThan(0)
+    expect(layer.settled).toBeLessThan(settled)
+    expect(leftCells.every(([x, y]) => second.isSolid(x, y))).toBe(true)
+    expect(marked(second, 157, 300)).toEqual([]) // clear of flakes overhanging the left letter
+    expect(layer.fading).toBe(1)
+
+    const seen = [layer.fading]
+    // 0.4 s in four steps: still fading, a little less each step.
+    for (let i = 0; i < 4; i++) {
+      layer.update(0.1, ctx(second, 2))
+      seen.push(layer.fading)
+    }
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeLessThan(seen[i - 1])
+    expect(seen.at(-1)).toBeGreaterThan(0)
+    layer.update(0.1, ctx(second, 2))
+    expect(layer.fading).toBe(0)
+    expect(PILE_FADE_SECONDS).toBeCloseTo(0.5)
+  })
+
+  it('fades the whole pile when the letters are gone', () => {
+    const layer = settledOn(slabMask([LEFT, RIGHT]))
+    layer.update(0, { ...ctx(slabMask(), 2), mask: null })
     expect(layer.settled).toBe(0)
     expect(layer.melting).toBe(false)
+    expect(layer.fading).toBe(1)
   })
 })
 

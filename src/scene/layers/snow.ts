@@ -14,16 +14,24 @@
 //
 // The pile bitmap and the mask are both anchored to the hero's grid, not the
 // viewport, so a pile stays on its letters while the page scrolls.
+//
+// The engine rebuilds the mask whenever the hero's layout changes, and a fresh
+// mask knows only the letters. Snow on letters that kept their place (the city
+// when only the temperature changed, say) is carried over and marked into the
+// new mask; snow on letters that moved or went away fades out over
+// PILE_FADE_SECONDS where it was, rather than vanishing from one frame to the
+// next.
 import { contrastRatio } from '../color';
 import { createPaletteFade } from '../palettes';
 import { driftDirection } from '../noise';
 import type { Layer } from '../engine';
-import type { TextMask } from '../textMask';
+import type { Glyph, TextMask } from '../textMask';
 import { sweepHit } from './collide';
 
 export const MELT_THRESHOLD = 160; // settled flakes before the pile melts
 export const MELT_SECONDS = 2;
 export const NEAR_FLAKE = 0.55; // flakes nearer than this settle on the letters
+export const PILE_FADE_SECONDS = 0.5; // snow left behind by a letter that moved
 const MID_FLAKE = 0.38;
 const SNOW_SLANT = 5; // px/s of drift per kph of wind at depth 1; flakes are light but slow
 const FLAKES_PER_BUDGET = 0.5; // at level 1; heavy snow (level 2) doubles it
@@ -34,6 +42,7 @@ const WRAP = 30;
 const BUCKET_ALPHA = [0.5, 0.75, 0.95];
 const FLAKE = '#ffffff';
 const TAU = Math.PI * 2;
+const SAME_PLACE = 1; // px a letter's box may shift and still count as unmoved
 
 export interface Flake {
   x: number;
@@ -99,9 +108,54 @@ export function stepFlake(f: Flake, dt: number, windKph: number, mask: TextMask 
 export interface SnowLayer extends Layer {
   readonly settled: number; // flakes in the current pile
   readonly melting: boolean;
+  // Opacity, 1 down to 0, of snow fading off letters a rebuilt mask moved or
+  // dropped; 0 when nothing is fading.
+  readonly fading: number;
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+const sameGlyph = (a: Glyph, b: Glyph) =>
+  a.text === b.text &&
+  Math.abs(a.x - b.x) <= SAME_PLACE &&
+  Math.abs(a.y - b.y) <= SAME_PLACE &&
+  Math.abs(a.width - b.width) <= SAME_PLACE &&
+  Math.abs(a.height - b.height) <= SAME_PLACE;
+
+// The letter a settled flake rests on, in document coordinates: of the letters
+// under it, the one whose top is closest below. Snow piles upward from a
+// letter's top, and can also lie inside it (on the bar of an A), but never
+// below it. Null if the flake is over no letter.
+export function glyphUnder(glyphs: Glyph[], x: number, y: number, r: number): Glyph | null {
+  let best: Glyph | null = null;
+  let bestGap = Infinity;
+  for (const g of glyphs) {
+    if (x < g.x - r || x > g.x + g.width + r || y > g.y + g.height) continue;
+    const gap = Math.max(0, g.y - y);
+    if (gap < bestGap) {
+      best = g;
+      bestGap = gap;
+    }
+  }
+  return best;
+}
+
+// Snow left on letters that moved, painted into its own bitmap and faded out.
+interface Fade {
+  flakes: number[]; // x, y, r triples in document coordinates
+  originX: number; // document position of the bitmap's top-left corner
+  originY: number;
+  width: number; // CSS px
+  height: number;
+  // Window scroll when the fade began, for placing it once no mask is left
+  // to report the current one.
+  scrollX: number;
+  scrollY: number;
+  bitmap: HTMLCanvasElement | null; // painted on first draw
+  elapsed: number;
+}
+
+const fadeAlpha = (f: Fade) => clamp01(1 - f.elapsed / PILE_FADE_SECONDS);
 
 // How opaque the settled pile is drawn. It fades with the snow level the same
 // way the falling flakes do, so when a city change clears the weather in half
@@ -122,24 +176,77 @@ export function createSnowLayer(): SnowLayer {
   let settled = 0;
   let melting = false;
   let meltElapsed = 0;
-  // Flakes settled since the last draw, as x, y, r triples relative to the
-  // mask's top-left corner, waiting to be painted into the pile.
-  const pending: number[] = [];
+  // Every flake in the pile, as x, y, r triples in document coordinates, so
+  // the pile can be carried over to a rebuilt mask. The first `painted`
+  // triples are already in the pile bitmap; the rest wait for the next draw.
+  let pileFlakes: number[] = [];
+  let painted = 0;
   let pile: HTMLCanvasElement | null = null;
   let pileCtx: CanvasRenderingContext2D | null = null;
-  let pileHasSnow = false;
+  let fades: Fade[] = [];
 
-  function resetPile() {
-    settled = 0;
-    melting = false;
-    meltElapsed = 0;
-    pending.length = 0;
-    pileHasSnow = false;
+  function clearPileBitmap() {
+    painted = 0;
     if (pile && pileCtx) {
       pileCtx.save();
       pileCtx.setTransform(1, 0, 0, 1, 0, 0);
       pileCtx.clearRect(0, 0, pile.width, pile.height);
       pileCtx.restore();
+    }
+  }
+
+  function resetPile() {
+    settled = 0;
+    melting = false;
+    meltElapsed = 0;
+    pileFlakes = [];
+    clearPileBitmap();
+  }
+
+  // Splits the pile between the letters the new mask kept in place and those
+  // it did not. Kept snow is marked into the new mask (it starts with the
+  // letters alone) and repainted against its corner; the rest starts fading.
+  function changeMask(next: TextMask | null) {
+    const prev = mask;
+    mask = next;
+    if (!prev || !pileFlakes.length) {
+      resetPile();
+      return;
+    }
+    const kept: number[] = [];
+    const dropped: number[] = [];
+    for (let i = 0; i < pileFlakes.length; i += 3) {
+      const [x, y, r] = [pileFlakes[i], pileFlakes[i + 1], pileFlakes[i + 2]];
+      const under = glyphUnder(prev.glyphs, x, y, r);
+      const stays = next && under && next.glyphs.some((g) => sameGlyph(g, under));
+      (stays ? kept : dropped).push(x, y, r);
+    }
+    if (dropped.length) {
+      fades.push({
+        flakes: dropped,
+        originX: prev.originX,
+        originY: prev.originY,
+        width: prev.width,
+        height: prev.height,
+        scrollX: prev.originX - prev.left,
+        scrollY: prev.originY - prev.top,
+        bitmap: null,
+        elapsed: 0,
+      });
+    }
+    pileFlakes = kept;
+    clearPileBitmap();
+    if (next) {
+      for (let i = 0; i < kept.length; i += 3) {
+        next.markSolid(kept[i] - next.originX + next.left, kept[i + 1] - next.originY + next.top, kept[i + 2]);
+      }
+    }
+    // A melt under way carries on with what is left. The settle count only
+    // decides when the next melt starts, so it follows the pile.
+    settled = kept.length / 3;
+    if (!settled) {
+      melting = false;
+      meltElapsed = 0;
     }
   }
 
@@ -180,20 +287,50 @@ export function createSnowLayer(): SnowLayer {
     return pileCtx;
   }
 
-  function paintPending(front: CanvasRenderingContext2D, m: TextMask) {
-    const ctx = ensurePile(front, m);
-    if (!ctx) return;
+  // Paints flakes[from..] (document coordinates) into a bitmap whose corner
+  // sits at originX, originY.
+  function paintFlakes(
+    ctx: CanvasRenderingContext2D,
+    flakes: number[],
+    from: number,
+    originX: number,
+    originY: number,
+  ) {
     const path = new Path2D();
-    for (let i = 0; i < pending.length; i += 3) {
-      const x = pending[i];
-      const y = pending[i + 1];
-      const r = pending[i + 2];
+    for (let i = from; i < flakes.length; i += 3) {
+      const x = flakes[i] - originX;
+      const y = flakes[i + 1] - originY;
+      const r = flakes[i + 2];
       path.moveTo(x + r, y);
       path.arc(x, y, r, 0, TAU);
     }
     fillFlakes(ctx, path, 1);
-    pending.length = 0;
-    pileHasSnow = true;
+  }
+
+  function paintPending(front: CanvasRenderingContext2D, m: TextMask) {
+    const ctx = ensurePile(front, m);
+    if (!ctx) return;
+    paintFlakes(ctx, pileFlakes, painted, m.originX, m.originY);
+    painted = pileFlakes.length;
+  }
+
+  function drawFade(front: CanvasRenderingContext2D, f: Fade, alpha: number) {
+    if (!f.bitmap) {
+      const dpr = front.getTransform().a || 1;
+      f.bitmap = document.createElement('canvas');
+      f.bitmap.width = Math.ceil(f.width * dpr);
+      f.bitmap.height = Math.ceil(f.height * dpr);
+      const ctx = f.bitmap.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paintFlakes(ctx, f.flakes, 0, f.originX, f.originY);
+    }
+    // Follows the page while it fades, like the pile it came from.
+    const scrollX = mask ? mask.originX - mask.left : f.scrollX;
+    const scrollY = mask ? mask.originY - mask.top : f.scrollY;
+    front.globalAlpha = alpha;
+    front.drawImage(f.bitmap, f.originX - scrollX, f.originY - scrollY, f.width, f.height);
+    front.globalAlpha = 1;
   }
 
   // A faint offset shade under each flake keeps white snow visible on a pale
@@ -217,6 +354,9 @@ export function createSnowLayer(): SnowLayer {
     get melting() {
       return melting;
     },
+    get fading() {
+      return fades.reduce((most, f) => Math.max(most, fadeAlpha(f)), 0);
+    },
 
     update(dt, c) {
       const palette = fade.update(dt, c.params.kind, c.params.isDay, c.reducedMotion);
@@ -226,13 +366,11 @@ export function createSnowLayer(): SnowLayer {
         contrastRatio(palette.ink, FLAKE) > contrastRatio(palette.skyTop, FLAKE) ? palette.ink : palette.skyTop;
       const { width, height } = c;
 
-      // A new mask means new letters (another city, a resize, the web font
-      // arriving). It is built fresh from the glyphs, so only our own pile
-      // needs clearing.
-      if (c.mask !== mask) {
-        mask = c.mask;
-        resetPile();
-      }
+      // A new mask means the hero's layout changed: another city, the other
+      // temperature unit, a resize that moved letters, the web font arriving.
+      if (c.mask !== mask) changeMask(c.mask);
+      for (const f of fades) f.elapsed += dt;
+      fades = fades.filter((f) => f.elapsed < PILE_FADE_SECONDS);
 
       const heavy = clamp01(c.levels.snow - 1);
       const pellet = c.params.precip === 'pellets';
@@ -255,7 +393,7 @@ export function createSnowLayer(): SnowLayer {
           // While the pile melts, landing flakes melt into it rather than add to it.
           if (!melting && mask) {
             mask.markSolid(f.x, f.y, f.r);
-            pending.push(f.x - mask.left, f.y - mask.top, f.r);
+            pileFlakes.push(f.x - mask.left + mask.originX, f.y - mask.top + mask.originY, f.r);
             settled++;
           }
           spawn(f, width, height, heavy, pellet, false);
@@ -294,9 +432,13 @@ export function createSnowLayer(): SnowLayer {
         fillFlakes(front, paths[2], BUCKET_ALPHA[2] * fadeIn);
       }
 
+      // Fading snow follows the snow level as the pile does, so a clear
+      // takes it along too.
+      for (const f of fades) drawFade(front, f, fadeAlpha(f) * pileAlpha(c.levels.snow, 0));
+
       if (!mask) return;
-      if (pending.length) paintPending(front, mask);
-      if (pile && pileHasSnow) {
+      if (painted < pileFlakes.length) paintPending(front, mask);
+      if (pile && painted > 0) {
         front.globalAlpha = pileAlpha(c.levels.snow, melting ? meltElapsed / MELT_SECONDS : 0);
         front.drawImage(pile, mask.left, mask.top, mask.width, mask.height);
         front.globalAlpha = 1;
@@ -306,6 +448,7 @@ export function createSnowLayer(): SnowLayer {
     clear() {
       pile = null;
       pileCtx = null;
+      fades = [];
     },
   };
 }

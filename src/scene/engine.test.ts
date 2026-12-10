@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createSceneEngine, type SceneEngine } from './engine'
+import { buildTextMask } from './textMask'
 import type { FrameState, SceneParams } from './types'
+
+// jsdom cannot draw glyphs, so the builder is a stub the tests count calls to.
+vi.mock('./textMask', () => ({ buildTextMask: vi.fn(() => null) }))
 
 const RAIN: SceneParams = {
   kind: 'rain',
@@ -141,5 +145,55 @@ describe('createPerfLog', () => {
     expect(lines[0]).toMatch(/fps=60\.0 script p50=2\.00ms p95=10\.00ms tier=2/)
     log.tierDrop(2, 1)
     expect(lines[1]).toBe('[perf] tier drop 2 -> 1')
+  })
+})
+
+describe('mask rebuilds', () => {
+  // A glyph whose layout box the test controls.
+  function glyph(rect: { left: number; top: number; width: number; height: number }) {
+    const el = document.createElement('span')
+    el.textContent = 'A'
+    el.getBoundingClientRect = () =>
+      ({ ...rect, x: rect.left, y: rect.top, right: rect.left + rect.width, bottom: rect.top + rect.height }) as DOMRect
+    return el
+  }
+  const builds = () => vi.mocked(buildTextMask).mock.calls.length
+
+  beforeEach(() => vi.mocked(buildTextMask).mockClear())
+
+  it('skips the rebuild when a resize leaves the canvas and the letters where they were', () => {
+    engine.setLetters([glyph({ left: 100, top: 100, width: 40, height: 60 })])
+    pump(1)
+    expect(builds()).toBe(1)
+    window.dispatchEvent(new Event('resize'))
+    pump(1)
+    expect(builds()).toBe(1)
+  })
+
+  it('rebuilds when a letter moves', () => {
+    const rect = { left: 100, top: 100, width: 40, height: 60 }
+    engine.setLetters([glyph(rect)])
+    pump(1)
+    rect.left = 120
+    window.dispatchEvent(new Event('resize'))
+    pump(1)
+    expect(builds()).toBe(2)
+  })
+
+  it('rebuilds when the canvas changes size', () => {
+    engine.setLetters([glyph({ left: 100, top: 100, width: 40, height: 60 })])
+    pump(1)
+    vi.stubGlobal('innerHeight', window.innerHeight + 80)
+    window.dispatchEvent(new Event('resize'))
+    pump(1)
+    expect(builds()).toBe(2)
+  })
+
+  it('always rebuilds when asked to, e.g. once the web font has loaded', () => {
+    engine.setLetters([glyph({ left: 100, top: 100, width: 40, height: 60 })])
+    pump(1)
+    engine.refreshMask()
+    pump(1)
+    expect(builds()).toBe(2)
   })
 })

@@ -18,12 +18,22 @@ export interface Box {
   height: number;
 }
 
+// One measured letter, in document coordinates.
+export interface Glyph extends Box {
+  text: string;
+}
+
 export interface TextMask {
   readonly width: number; // CSS px covered by the grid
   readonly height: number;
   readonly scale: number; // CSS px per cell
   readonly left: number; // viewport position of the grid's top-left corner
   readonly top: number;
+  readonly originX: number; // document position of the same corner
+  readonly originY: number;
+  // The letters the grid was drawn from. Lets a layer tell which letters a
+  // rebuilt mask kept in place, so snow on them can stay.
+  readonly glyphs: Glyph[];
   // Other hero text (the supporting line) that particles ignore but effects
   // drawn over the text, such as fog, must keep readable. Viewport coordinates.
   readonly textBoxes: Box[];
@@ -40,6 +50,7 @@ export interface MaskPlacement {
   originY?: number;
   threshold?: number; // alpha at or above which a cell is solid
   textBoxes?: Box[]; // in document coordinates
+  glyphs?: Glyph[];
 }
 
 export function maskFromAlpha(
@@ -47,7 +58,7 @@ export function maskFromAlpha(
   w: number,
   h: number,
   scale: number,
-  { originX = 0, originY = 0, threshold = 128, textBoxes = [] }: MaskPlacement = {},
+  { originX = 0, originY = 0, threshold = 128, textBoxes = [], glyphs = [] }: MaskPlacement = {},
 ): TextMask {
   const base = new Uint8Array(w * h);
   for (let i = 0; i < base.length; i++) base[i] = alpha[i] >= threshold ? 1 : 0;
@@ -66,6 +77,9 @@ export function maskFromAlpha(
     width: w * scale,
     height: h * scale,
     scale,
+    originX,
+    originY,
+    glyphs,
     get left() {
       return originX - scrollX;
     },
@@ -144,7 +158,14 @@ export function buildTextMask(
   const bottom = Math.max(...boxes.map((b) => b.rect.bottom)) + sy + PAD;
   const w = Math.max(1, Math.ceil((right - originX) / scale));
   const h = Math.max(1, Math.ceil((bottom - originY) / scale));
-  const placement = { originX, originY, textBoxes };
+  const glyphs = boxes.map(({ text, rect }) => ({
+    text,
+    x: rect.left + sx,
+    y: rect.top + sy,
+    width: rect.width,
+    height: rect.height,
+  }));
+  const placement = { originX, originY, textBoxes, glyphs };
 
   const canvas = document.createElement('canvas');
   canvas.width = w;

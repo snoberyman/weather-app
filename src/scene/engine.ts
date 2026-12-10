@@ -144,7 +144,12 @@ export function createSceneEngine(
   let letters: HTMLElement[] = [];
   let textEls: HTMLElement[] = [];
   let mask: TextMask | null = null;
+  // `maskDirty` forces a rebuild (new letters, the web font arriving);
+  // `layoutMoved` only asks for one if the layout really changed, see
+  // layoutKey(). `maskKey` is the layout the current mask was built from.
   let maskDirty = true;
+  let layoutMoved = false;
+  let maskKey = '';
   let width = 0;
   let height = 0;
   let time = 0;
@@ -163,7 +168,7 @@ export function createSceneEngine(
   // fixed `inset: 0` canvases exclude a classic scrollbar, and a bitmap sized
   // with it would be stretched slightly, pulling the mask off the letters.
   function resize() {
-    maskDirty = true;
+    layoutMoved = true;
     const w = document.documentElement.clientWidth || window.innerWidth;
     const h = document.documentElement.clientHeight || window.innerHeight;
     const dpr = canvasDpr(window.devicePixelRatio);
@@ -193,6 +198,22 @@ export function createSceneEngine(
     resolve();
   }
 
+  // The canvas size and every measured box, in document coordinates so that
+  // scrolling leaves it unchanged. The ResizeObserver also fires for things
+  // that move no letter (the page growing taller below the hero, a mobile
+  // address bar sliding away), and each needless rebuild would hand the
+  // layers a new mask; comparing keys keeps those resizes free.
+  function layoutKey() {
+    const sx = window.scrollX;
+    const sy = window.scrollY;
+    const parts = [`${width}x${height}`];
+    for (const el of [...letters, ...textEls]) {
+      const r = el.getBoundingClientRect();
+      parts.push(`${el.textContent}@${r.left + sx},${r.top + sy},${r.width},${r.height}`);
+    }
+    return parts.join('|');
+  }
+
   const isClear = (l: Levels) => Object.values(l).every((v) => v === 0);
 
   // One step of the scene: advance levels, rebuild the mask if needed, then let
@@ -217,9 +238,14 @@ export function createSceneEngine(
     // layout is settled by now and bursts of events cost one build. Scrolling
     // never rebuilds; the mask is in document coordinates and only needs the
     // current offset.
-    if (maskDirty) {
-      mask = letters.length ? buildTextMask(letters, maskScale, textEls) : null;
+    if (maskDirty || layoutMoved) {
+      const key = layoutKey();
+      if (maskDirty || key !== maskKey) {
+        mask = letters.length ? buildTextMask(letters, maskScale, textEls) : null;
+        maskKey = key;
+      }
       maskDirty = false;
+      layoutMoved = false;
     }
     mask?.setScroll(window.scrollX, window.scrollY);
 
