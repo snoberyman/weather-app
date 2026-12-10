@@ -10,7 +10,9 @@ import {
   driftSpeed,
   posterise,
   createTileSet,
+  stepAppear,
   type NoiseSpec,
+  type TileSet,
 } from '../noise';
 import type { Layer } from '../engine';
 
@@ -46,12 +48,14 @@ const DECKS: Deck[] = [
   deck(1, 0.92, 0.1, 0.5, 31, 0.0016),
 ];
 
-export function createCloudsLayer(): Layer {
+// `tileSet` is injectable so tests can hand over tiles without rasterising.
+export function createCloudsLayer(tileSet: TileSet = createTileSet(DECKS.map((d) => d.spec))): Layer {
   const fade = createPaletteFade();
-  const tileSet = createTileSet(DECKS.map((d) => d.spec));
   const tiles = tileSet.tiles;
   const tints = DECKS.map(() => createTintedPattern());
   const offsets = DECKS.map((_, i) => i * 400); // decks start out of step
+  // Per deck, as each tile arrives on its own (see stepAppear).
+  const appear = DECKS.map(() => 0);
   let colour = '';
 
   // Rasterised once, in idle time; a deck simply isn't drawn until ready. Most
@@ -62,6 +66,7 @@ export function createCloudsLayer(): Layer {
     ready: tileSet.ready,
     update(dt, c) {
       colour = fade.update(dt, c.params.kind, c.params.isDay, c.reducedMotion).cloud;
+      DECKS.forEach((_, i) => (appear[i] = stepAppear(appear[i], !!tiles[i], dt, c.reducedMotion)));
       if (c.reducedMotion) return;
       const v = driftSpeed(c.params.windKph) * driftDirection(c.params.windDegree);
       // Kept within one tile width; the pattern repeats, so only the remainder matters.
@@ -76,7 +81,7 @@ export function createCloudsLayer(): Layer {
         // Cover grows deck by deck rather than every deck fading together:
         // a partly cloudy sky (0.45) is the far deck and a hint of the middle
         // one, so it reads as broken cloud rather than faint overcast.
-        const share = Math.min(1, Math.max(0, amount * DECKS.length - i));
+        const share = Math.min(1, Math.max(0, amount * DECKS.length - i)) * appear[i];
         if (share <= 0.001) return;
         const pattern = tints[i](back, tile, d.spec.width, d.spec.height, colour);
         if (!pattern) return;

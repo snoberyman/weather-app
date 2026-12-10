@@ -18,6 +18,7 @@ import {
   driftSpeed,
   posterise,
   createTileSet,
+  stepAppear,
   type NoiseSpec,
 } from '../noise';
 import type { Layer } from '../engine';
@@ -141,8 +142,6 @@ const spec = (seed: number, freqX: number): NoiseSpec => ({
   shape: fogShape,
 });
 
-const FOG_APPEAR_SECONDS = 1.5;
-
 const LAYERS = [
   { depth: 0.3, spec: spec(5, 0.0012) },
   { depth: 0.55, spec: spec(13, 0.0019) },
@@ -191,7 +190,7 @@ export function createFogLayer(): Layer {
     update(dt, c) {
       colour = fade.update(dt, c.params.kind, c.params.isDay, c.reducedMotion).mist;
       if (c.levels.fog > 0) tileSet.load();
-      if (tileSet.loaded) appear = c.reducedMotion ? 1 : Math.min(1, appear + dt / FOG_APPEAR_SECONDS);
+      appear = stepAppear(appear, tileSet.loaded, dt, c.reducedMotion);
       if (c.reducedMotion) return;
       const v = driftSpeed(c.params.windKph) * driftDirection(c.params.windDegree);
       LAYERS.forEach((l, i) => (offsets[i] = (offsets[i] + v * l.depth * dt) % l.spec.width));

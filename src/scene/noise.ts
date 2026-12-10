@@ -135,6 +135,19 @@ export async function rasteriseNoise(
   return typeof createImageBitmap === 'function' ? createImageBitmap(canvas) : canvas;
 }
 
+export type TileSet = ReturnType<typeof createTileSet>;
+
+// Tiles build in idle time and can arrive seconds after their layer is
+// already meant to be showing. A layer multiplies its opacity by this factor,
+// which starts at 0 when a tile arrives and rises to 1 over APPEAR_SECONDS, so
+// a late tile fades in instead of snapping in at full strength. A still frame
+// (reduced motion) shows it at once.
+export const APPEAR_SECONDS = 1.5;
+export function stepAppear(appear: number, ready: boolean, dt: number, reducedMotion: boolean): number {
+  if (!ready) return 0;
+  return reducedMotion ? 1 : Math.min(1, appear + dt / APPEAR_SECONDS);
+}
+
 // Frees a tile's GPU memory now rather than at garbage collection.
 const closeTile = (t: CanvasImageSource | null) => {
   if (typeof ImageBitmap !== 'undefined' && t instanceof ImageBitmap) t.close();
